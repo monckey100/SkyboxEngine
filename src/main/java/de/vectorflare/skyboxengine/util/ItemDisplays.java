@@ -115,6 +115,23 @@ public class ItemDisplays {
     public static void setDisplayTranslation(WrapperEntity entity, float x,float y,float z) {
         setDisplayTranslation(entity,new Vector(x,y,z));
     }
+    /**
+     * A flat picture panel in front of the camera: billboard, upright, sized to fill a 90 degree view.
+     * Vanilla lights item quads by their face direction (40 to 100 % brightness) and a face keeps the direction of
+     * the nearest axis. The model's face is tilted 22.5 degrees, so it still counts as "up" (full brightness from
+     * every side). This transformation is a shear that stands the panel upright and leaves "up" pointing up:
+     * rows (1,0,0) (0,m,0) (0,cot,1) with m = 1/sin(22.5), written as left rotation * scale * right rotation.
+     */
+    public static void setScreenPanel(WrapperEntity entity, float distance) {
+        AbstractDisplayMeta meta = (AbstractDisplayMeta) entity.getEntityMeta();
+        meta.setBillboardConstraints(AbstractDisplayMeta.BillboardConstraints.CENTER);
+        float s = 2f * distance / 1.6875f;
+        meta.setLeftRotation(new com.github.retrooper.packetevents.util.Quaternion4f(0.27059805f, 0.27059805f, -0.65328148f, 0.65328148f));
+        meta.setScale(new com.github.retrooper.packetevents.util.Vector3f(3.62450979f * s, s, 0.72095982f * s));
+        meta.setRightRotation(new com.github.retrooper.packetevents.util.Quaternion4f(-0.06930858f, -0.06930858f, 0.70370187f, 0.70370187f));
+        meta.setTranslation(new com.github.retrooper.packetevents.util.Vector3f(0f, 0f, -distance));
+    }
+
     public static void setDisplayTeleportInterpolation(WrapperEntity entity, int interpolation) {
         AbstractDisplayMeta meta = (AbstractDisplayMeta) entity.getEntityMeta();
         meta.setPositionRotationInterpolationDuration(interpolation);

@@ -28,6 +28,17 @@ public class PlayerSkybox {
     private int getBaseSize() {
         return Math.min(player.getClientViewDistance(),player.getViewDistance()) * 16;
     }
+    // Screen panel: how far in front of the camera it stands. Vanilla fades entities into fog over the last tenth of
+    // the render distance (measured sideways as well), so the panel's corners must stay inside that.
+    private float panelDistance() {
+        return Math.max(24f, Math.min(90f, getBaseSize() * 0.40f));
+    }
+    private Location eye() {
+        Location eye = player.getEyeLocation();
+        eye.setPitch(0);
+        eye.setYaw(0);
+        return eye;
+    }
     private int getSize() {
         return getBaseSize() * -4;
     }
@@ -61,6 +72,13 @@ public class PlayerSkybox {
         spawn.setYaw(0);
         skyboxEntity = ItemDisplays.spawnVFX(new ItemStack(Material.LEATHER_HORSE_ARMOR),spawn,player);
         ItemDisplays.setDisplayModel(skyboxEntity,getSkyboxModel());
+        if (settings.isScreenPanel()) {
+            ItemDisplays.setScreenPanel(skyboxEntity, panelDistance());
+            ItemDisplays.teleportDisplay(skyboxEntity, eye());
+            ItemDisplays.setDisplayRenderDistance(skyboxEntity,1000);
+            ItemDisplays.setDisplayTeleportInterpolation(skyboxEntity,1);
+            return;
+        }
         ItemDisplays.setDisplaySize(skyboxEntity,getSize());
         ItemDisplays.setDisplayRenderDistance(skyboxEntity,1000);
         ItemDisplays.setDisplayTeleportInterpolation(skyboxEntity,getInterpolationDuration());
@@ -72,6 +90,10 @@ public class PlayerSkybox {
     }
 
     public void tickSkybox() {
+        if (settings.isScreenPanel()) {
+            ItemDisplays.teleportDisplay(skyboxEntity, eye());
+            return;
+        }
         Location spawn = player.getLocation();
         spawn.setPitch(0);
         spawn.setYaw(0);

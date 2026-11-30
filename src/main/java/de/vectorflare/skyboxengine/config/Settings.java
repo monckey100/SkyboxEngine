@@ -58,6 +58,10 @@ public final class Settings {
 
         private boolean useMountMovementSync = false;
 
+        // A pre-rendered sky: one flat picture panel that always faces the camera (billboard), drawn by the vanilla
+        // item renderer with no sky shader. skyboxId = its item model. The model is a 3 x 1.6875 block panel.
+        private boolean screenPanel = false;
+
 
         public SkyboxSettings() {
 
