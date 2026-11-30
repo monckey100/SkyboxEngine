@@ -116,7 +116,9 @@ public class ItemDisplays {
         setDisplayTranslation(entity,new Vector(x,y,z));
     }
     /**
-     * A flat picture panel in front of the camera: billboard, upright, sized to fill a 90 degree view.
+     * A flat picture panel in front of the camera: billboard, upright. The picture is 2.4 : 1; its middle 16:9 part
+     * at two thirds of its height is what a 16:9 screen at the default field of view (70) shows, the rest is margin
+     * for wider screens (up to 2.4 : 1 at 93 degrees, 32:9 at 70) and a higher field of view (sprinting).
      * Vanilla lights item quads by their face direction (40 to 100 % brightness) and a face keeps the direction of
      * the nearest axis. The model's face is tilted 22.5 degrees, so it still counts as "up" (full brightness from
      * every side). This transformation is a shear that stands the panel upright and leaves "up" pointing up:
@@ -125,9 +127,8 @@ public class ItemDisplays {
     public static void setScreenPanel(WrapperEntity entity, float distance) {
         AbstractDisplayMeta meta = (AbstractDisplayMeta) entity.getEntityMeta();
         meta.setBillboardConstraints(AbstractDisplayMeta.BillboardConstraints.CENTER);
-        float s = 2f * distance / 1.6875f;
         meta.setLeftRotation(new com.github.retrooper.packetevents.util.Quaternion4f(0.27059805f, 0.27059805f, -0.65328148f, 0.65328148f));
-        meta.setScale(new com.github.retrooper.packetevents.util.Vector3f(3.62450979f * s, s, 0.72095982f * s));
+        meta.setScale(new com.github.retrooper.packetevents.util.Vector3f(4.51183835f * distance, 1.68049809f * distance, 0.89746045f * distance));
         meta.setRightRotation(new com.github.retrooper.packetevents.util.Quaternion4f(-0.06930858f, -0.06930858f, 0.70370187f, 0.70370187f));
         meta.setTranslation(new com.github.retrooper.packetevents.util.Vector3f(0f, 0f, -distance));
     }

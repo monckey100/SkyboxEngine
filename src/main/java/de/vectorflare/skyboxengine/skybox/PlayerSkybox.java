@@ -31,7 +31,7 @@ public class PlayerSkybox {
     // Screen panel: how far in front of the camera it stands. Vanilla fades entities into fog over the last tenth of
     // the render distance (measured sideways as well), so the panel's corners must stay inside that.
     private float panelDistance() {
-        return Math.max(24f, Math.min(90f, getBaseSize() * 0.40f));
+        return Math.max(24f, Math.min(90f, getBaseSize() * 0.30f));
     }
     private Location eye() {
         Location eye = player.getEyeLocation();
