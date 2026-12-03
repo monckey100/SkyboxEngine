@@ -114,7 +114,8 @@ public final class SkyboxEngine extends JavaPlugin {
         registerCommands();
         registerListeners();
 
-        de.vectorflare.skyboxengine.fog.SkyDatapack.install();
+        // load: STARTUP = no world exists yet; the datapack goes into the main world's folder
+        getServer().getScheduler().runTask(this, de.vectorflare.skyboxengine.fog.SkyDatapack::install);
         fogListener = new de.vectorflare.skyboxengine.fog.FogFreeDimensionListener();
         PacketEvents.getAPI().getEventManager().registerListener(fogListener);
 
