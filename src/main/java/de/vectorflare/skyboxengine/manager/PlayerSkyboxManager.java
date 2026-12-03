@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
 import de.vectorflare.skyboxengine.skybox.SkyStyle;
+import de.vectorflare.skyboxengine.skybox.baked.SkyTest;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -48,6 +49,7 @@ public class PlayerSkyboxManager {
 
     public void removePlayer(Player player) {
         skyStyles.remove(player.getUniqueId());
+        SkyTest.clear(player.getUniqueId());
         PlayerSkyboxData data = playerSkyboxes.remove(player.getUniqueId());
         if (data != null) {
             data.remove();

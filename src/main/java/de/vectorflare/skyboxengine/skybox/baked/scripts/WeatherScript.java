@@ -12,9 +12,9 @@ public final class WeatherScript implements SkyScript {
     private static final int METEORS = 6, PARTS = 3;
     private static final double HALO = Math.toRadians(44), DISC = Math.toRadians(8);
     /** the comet's glow: nested strips (half widths in radians), widest first, in pieces that get short toward the head */
-    private static final double[] COMET = {0.060, 0.044, 0.032, 0.022, 0.014, 0.008, 0.004, 0.002};
-    private static final double[] COMET_CUTS = {0, 0.02, 0.08, 0.25, 0.5, 0.72, 0.86, 0.94, 0.98, 1};
-    private static final int COMET_PIECES = 9;
+    private static final double[] COMET = {0.110, 0.086, 0.066, 0.050, 0.037, 0.026, 0.017, 0.010, 0.005, 0.002};
+    private static final double[] COMET_CUTS = {0.04, 0.12, 0.2, 0.28, 0.37, 0.46, 0.55, 0.64, 0.73, 0.82, 0.9, 0.96, 1};
+    private static final int COMET_PIECES = 12;
 
     private double[][] faces;
 
@@ -97,7 +97,8 @@ public final class WeatherScript implements SkyScript {
             for (int n = 0; n < COMET_PIECES; n++) {
                 int id = g * COMET_PIECES + n;
                 double t0 = COMET_CUTS[n], t1 = COMET_CUTS[n + 1], t = (t0 + t1) / 2;
-                double want = cometGlow(w.f, t, COMET[g] * 0.8) * (0.2 + 0.8 * t) * pass, v = want - under[n];
+                double want = cometGlow(w.f, t, COMET[g] * 0.8) * (0.2 + 0.8 * t) * pass
+                        * WeatherColors.smooth(0, 0.6, t) * (COMET[g] < 0.02 ? 1 : 1 - WeatherColors.smooth(0.6, 1, t)), v = want - under[n];
                 if (v < 0.003) {
                     f.hideLine("comet", id);
                     continue;

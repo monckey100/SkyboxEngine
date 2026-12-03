@@ -30,6 +30,7 @@ public class MainCommand {
                 .withSubcommand(SkyboxCommands.getDisableCommand()).withPermission("skyboxengine.command.disable")
                 .withSubcommand(SkyboxCommands.getReplaceCommand()).withPermission("skyboxengine.command.replace")
                 .withSubcommand(SkyboxCommands.getToggleCommand()).withPermission("skyboxengine.command.mastertoggle")
+                .withSubcommand(SkyboxCommands.getTestCommand())
                 .withSubcommand(SkyboxCommands.getSkyStyleCommand()).withPermission("skyboxengine.command.skystyle")
                 .withPermission("skyboxengine.command")
                 .executes((sender, args) -> {

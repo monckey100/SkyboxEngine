@@ -3,7 +3,9 @@ import json, shutil, sys
 import numpy as np, yaml
 from PIL import Image
 import sky2, stack
-from stack import dirs, img, texture, item, halfwall, OUT, ID, rng
+from stack import dirs, img, texture, item, grid, halfwall, OUT, ID, rng
+V = 26 / 255
+def veil(a): return 1 - (1 - a) * (1 - V)
 from drum import drum
 NAME = stack.NAME = 'weather'
 EL = [50, 28, 14, 6, 0, -5, -20]; NAD = 1 + len(EL) * 8; ST = NAD + 1
@@ -23,23 +25,23 @@ def glow(v, cut=.6):
     m = v.max(-1); a = np.ceil(np.maximum(m, .102) * 255) / 255; return img(np.where(m > cut / 255, a, 0), v / a[..., None])
 def has(v): return v.max() > 2 / 255
 
+DK = np.array(([90] + EL + [-90])[::-1], float); HR = np.cos(np.radians(15))
+def domew(az, el):
+    e = np.array([np.interp(el, DK, row) for row in np.eye(len(DK))]); w = {'d0': e[-1], 'd%d' % NAD: e[0]}
+    for k in range(len(EL)):
+        for j in range(8):
+            d = abs(np.angle(np.exp(1j * (az - j * np.pi / 4)))); w['d%d' % (1 + k * 8 + j)] = e[len(EL) - k] * max(0, 1 - d / (np.pi / 4))
+    return w
+UPV = [0] + [1 - HR * np.tan(np.radians(e)) for e in (40, 34, 28, 24, 20, 17, 14, 12, 10, 8, 6, 4.5, 3, 1.5, 0)]
+DOWNV = [HR * np.tan(np.radians(e)) for e in (0, 1.2, 2.5, 3.7, 5, 9, 14, 20, 30)] + [1]
 def dome():
-    base, st = [], []; white = texture(Image.new('RGB', (16, 16), (255, 255, 255)), None, 'solid')
-    ID.update({'d%d' % i: i for i in range(NAD + 1)}); k = np.array(([90] + EL + [-90])[::-1], float)
+    """the plain sky: solid, no see-through layers"""
+    ID.update({'d%d' % i: i for i in range(NAD + 1)}); out = []
     for f in FACES:
-        wall = f['name'][:4] == 'wall'; q = []; w, h = (64, 192) if wall else (96, 96)
-        import oceanpal
-        for part, v0, v1 in ([(halfwall(f, 0), 0, .5), (halfwall(f, 1), .5, 1)] if wall else [(f, 0, 1)]):
-            az, el = dirs(part['P0'], part['P1'], part['P2'], w, h); W = [('d0', np.interp(el, k, np.eye(len(k))[-1]))]
-            for e in range(len(EL)):
-                we = np.interp(el, k, np.eye(len(k))[len(k) - 2 - e])
-                for j in range(8): d = np.abs(np.angle(np.exp(1j * (az - j * np.pi / 4)))); W.append(('d%d' % (1 + e * 8 + j), we * np.clip(1 - d / (np.pi / 4), 0, 1)))
-            W.append(('d%d' % NAD, np.interp(el, k, np.eye(len(k))[0])))
-            for (n, x), a in zip(W, oceanpal.alphas([x for _, x in W])):
-                a = stack.dither(np.round(a * 255) / 255)
-                if n != 'd0' and (x > .002).any() and (a > 0).mean() > .001: q.append((texture(img(a), None, 'm'), n, v0, v1))
-        base.append(item(f, 'base_' + f['name'], [(white, 'd0' if f['name'][:4] != 'floo' else 'd%d' % NAD, 0, 1)])); st.append(item(dict(f, base=1), 'dome_' + f['name'], q))
-    return base, st
+        if f['name'][:4] == 'wall':
+            for k, vs in enumerate((UPV, DOWNV)): out.append(grid(halfwall(f, k), np.linspace(0, 1, 5), vs, (256, 512), domew, 'base_%s_%d' % (f['name'], k), (k / 2, k / 2 + .5)))
+        else: n = 5 if f['name'][:4] == 'ceil' else 3; out.append(grid(f, np.linspace(0, 1, n), np.linspace(0, 1, n), (192, 192), domew, 'base_' + f['name']))
+    return out
 
 def faceset(lid, colours, fn, res=(96, 96, 192), base=24, only=None, upper=False):
     """one display per face with one quad per colour; fn(x, y, z, az, el, colour) -> RGBA picture or None"""
@@ -80,18 +82,17 @@ def curtain(x, y, z, az, el, c):
     return glow(v, 2.5) if has(v) else None
 def streaks(x, y, z, az, el, c):
     """dark rays sliding over the curtains: what is left is the product of the shader's two ray noises"""
-    a = .42 * (1 - noise1(az / (2 * np.pi) + .5, 40, 57.)) * sm(.02, .10, y) * (1 - sm(.5, .69, y)); a = np.where((a < .1) & (a > .004), np.where(rng.random(a.shape) < a / .1, .1025, 0), a)
-    return img(np.where(a > .1, a, 0), np.zeros(a.shape + (3,))) if a.max() > .1 else None
+    a = .42 * (1 - noise1(az / (2 * np.pi) + .5, 40, 57.)) * sm(.02, .10, y) * (1 - sm(.5, .69, y)); return img(veil(a), np.zeros(a.shape + (3,)))
 def crown(x, y, z, az, el, c):
     v = (.3 + .7 * noise1(az / (2 * np.pi) + .5, 64, 211.)) * np.exp(-np.hypot(x, z) * 2.2) * (y > 0); v = np.repeat(v[..., None], 3, -1); return glow(v) if has(v) else None
 def milky(x, y, z, az, el, c):
-    v = np.array([.55, .60, .90]) * band(x, y, z, BAND, 14)[..., None] * .10; return glow(v) if has(v) else None
+    v = np.array([.55, .60, .90]) * band(x, y, z, BAND, 14)[..., None] * .10; return glow(v, -1)
 def tidemoon(x, y, z, az, el, c):
     m = np.array([-.5, .26, .82]); m /= np.linalg.norm(m); d = np.sqrt((x - m[0]) ** 2 + (y - m[1]) ** 2 + (z - m[2]) ** 2)
     v = np.array([.92, .96, 1]) * (sm(.085, .078, d) * .95 + np.exp(-d * 7) * .20)[..., None] + np.array([.42, .48, .78]) * band(x, y, z, TB, 12)[..., None] * .11
-    return glow(np.clip(v, 0, 1)) if has(v) else None
+    return glow(np.clip(v, 0, 1), -1)
 def shimmer(x, y, z, az, el, c):
-    v = np.array([.05, .60, .55]) * (np.exp(-np.maximum(y, 0) * 9) * .6 * (.5 + .5 * np.sin((fr((az / (2 * np.pi) + .5) * 8) - .5) * 2 * np.pi)) * 1.4)[..., None]; return glow(np.clip(v, 0, 1)) if has(v) else None
+    v = np.array([.05, .60, .55]) * (np.exp(-np.maximum(y, 0) * 9) * .6 * (.5 + .5 * np.sin((fr((az / (2 * np.pi) + .5) * 8) - .5) * 2 * np.pi)) * 1.4)[..., None]; return glow(np.clip(v, 0, 1), -1)
 
 CF, CT = 32, 25
 def hash2(q):
@@ -106,23 +107,28 @@ def cloud(x, y, z, az, el, c):
         l = k / CF; rows.append(.5 + ((1 - l) * (at(l * P) - .5) + l * (at((l - 1) * P) - .5)) / np.hypot(1 - l, l))
     # clouds darken the sky behind them; haze takes the contrast out toward the horizon
     H = np.exp(-np.maximum(y, 0) * 5); dark = (1 - (.4 * 0 + (1 - .6 * H) * .042 + .6 * H * .23) / ((1 - .6 * H) * .18 + .6 * H * .23)) * sm(0, .05, y) * .9
-    a = np.clip((np.concatenate(rows) - .15) / .7, 0, 1) * np.tile(dark, (CF, 1)); a = np.round(stack.dither(a) * 31) / 31; a = np.where((a > 0) & (a < .1), .1025, a)
+    a = np.clip((np.concatenate(rows) - .15) / .7, 0, 1) * np.tile(dark, (CF, 1)); a = veil(np.round(a * 31) / 31)
     h, w = x.shape; return img(a), {"frametime": CT, "interpolate": True, "width": w, "height": h}
 
 def panels():
     n = 640; g = (np.arange(n) + .5) / n * 2 - 1; X, Y = np.meshgrid(g, -g); T = np.tan(np.radians(22)); r = 2 * np.sin(np.arctan(np.hypot(X, Y) * T) / 2); out = {}
     edge = 1 - sm(.30, .37, r)
     halo = np.exp(-r * 10) * .55 * edge; disc = sm(.050, .044, r)
+    nz = np.tile(stack.bluenoise(), (10, 10)); lv = np.where((halo < .1025) & (halo > 0), np.floor(halo / .1025 * 8 + nz), 0)
+    ring = [(texture(img(np.where(lv == q, .1025, 0)), None, 'glow'), stack.blend({'sunsky': 1 - q / 8, 'halo': q / 8}), 0, 1) for q in range(1, 9)]
     def pan(name, quads):
         out[name] = [item(dict(left=[0, 0, 0, 1.], scale=[1., 1, 1], right=[0, 0, 0, 1.], translation=[0, 0, 1.], parent=p), '%s_%s' % (name, p), quads) for p in ('wall', 'cap')]
-    pan('sun', [(texture(img(stack.dither(halo)), None, 'sun'), 'halo', 0, 1), (texture(img(stack.dither(disc)), None, 'sun'), 'disc', 0, 1)])
+    pan('sun', [(texture(img(np.where(halo < .1025, 0, halo)), None, 'sun'), 'halo', 0, 1)] + ring + [(texture(img(stack.dither(disc)), None, 'sun'), 'disc', 0, 1)])
     c = (np.arange(64) + .5) / 64 * 2 - 1; CX, CY = np.meshgrid(c, c)
     pan('cover', [(texture(img(stack.dither(sm(1.0, .93, np.hypot(CX, CY) / (.0495 / np.tan(np.radians(4)))))), None, 'cover'), 'cover', 0, 1)])
     F = 56; m = 256; g = (np.arange(m) + .5) / m * 2 - 1; X, Y = np.meshgrid(g, -g); r = 2 * np.sin(np.arctan(np.hypot(X, Y) * T) / 2); fl = []
     for k in range(F):                                                    # the rays turn once in 560 seconds
         a = np.arctan2(X, Y) / (2 * np.pi) + .5; fl.append(np.exp(-r * 14) * (.55 + .45 * noise1(fr(a + k / F), 28)) * .9 / .55 * (1 - sm(.2, .3, r)) * sm(.046, .048, r))
-    a = np.round(stack.dither(np.concatenate(fl)) * 63) / 63
-    pan('corona', [(texture(img(np.where((a > 0) & (a < .1), .1025, a)), {"frametime": 200, "interpolate": True, "width": m, "height": m}, 'corona'), 'corona', 0, 1)])
+    v = np.round(np.concatenate(fl) * 63) / 63; a = np.maximum(v, .1025); c0 = np.array([.30, .17, .34]); inside = np.tile(r < .2, (F, 1)) & np.tile(r > .046, (F, 1))
+    rgb = c0 + (1 - c0) * (v / a)[..., None]                              # where the rays end the picture has the colour of the eclipsed sky
+    lv = np.where(r >= .2, np.floor(np.exp(-r * 14) * .775 * .9 / .55 * (1 - sm(.2, .3, r)) / .1025 * 8 + stack.bluenoise().repeat(1, 0)[np.ix_(np.arange(m) % 64, np.arange(m) % 64)]), 0)
+    out_ = [(texture(img(np.where(lv == q, .1025, 0)), None, 'glow'), stack.blend({'sunsky': 1 - q / 8, 'corona': q / 8}), 0, 1) for q in range(1, 9) if (lv == q).any()]
+    pan('corona', [(texture(img(np.where(inside, a, 0), rgb), {"frametime": 200, "interpolate": True, "width": m, "height": m}, 'corona'), 'corona', 0, 1)] + out_)
     g = (np.arange(256) + .5) / 128 - 1; X, Y = np.meshgrid(g, -g); r = 2 * np.sin(np.arctan(np.hypot(X, Y) * np.tan(.16)) / 2)      # the comet's round head
     v = (np.exp(-r * 260) + .25 * np.exp(-r * 30)) * (1 - sm(.11, .158, r)); v = v[..., None] * np.array([.75, .9, 1]); a = np.ceil(np.maximum(v.max(-1), .102) * 255) / 255
     pan('comethead', [(texture(img(np.where(v.max(-1) > .6 / 255, a, 0), np.clip((v + np.array([.039, .063, .115]) * a[..., None]) / a[..., None], 0, 1)), None, 'comethead'), 'comet', 0, 1)])
@@ -133,10 +139,10 @@ def main():
     for n in range(NF):
         ID['cloud_%d' % n] = CL + n
     for k in range(24): ID['c%d_%d' % (k // 12, k % 12)] = CU + k
-    ID['comet'] = CU + 24
-    base, st = dome(); P = panels(); up = lambda f: f['name'][:4] != 'floo'
-    L = {'base': dict(distance=1.0, items=base), 'dome': dict(distance=1.0, items=st)}
-    def add(k, items, dist=1.0, **kw): L[k] = dict(distance=dist, items=items, **kw)
+    ID['comet'] = CU + 24; ID['sunsky'] = CU + 25
+    base = dome(); P = panels(); up = lambda f: f['name'][:4] != 'floo'
+    L = {'base': dict(distance=1.0, items=base)}
+    def add(k, items, dist=.985, **kw): L[k] = dict(distance=dist, items=items, **kw)
     turn = lambda sec, s: {'kind': 'turn', 'axis': [0, 1, 0], 'clock': {'period': sec * 20., 'amount': s * 2 * np.pi, 'offset': 0.0}}
     R = (192, 192, 192); wl = lambda f: f['name'][:4] == 'wall'; ce = lambda f: f['name'][:4] == 'ceil'
     add('stars', faceset('stars', ['stars'], star, R, 24)); mixed = lambda *a: milky(*a) if a[-1] == 'band' else star(*a)
@@ -147,17 +153,18 @@ def main():
     C = ['c%d_%d' % (k // 12, k % 12) for k in range(24)]
     add('rays1', faceset('rays1', C, curtain, (96, 160, 256), 0, wl, True), .94, motion=turn(200, -1)); add('rays1top', faceset('rays1top', C, curtain, (96, 1, 1), 0, ce), .75, motion=turn(200, -1))
     add('rays2', faceset('rays2', ['cover'], streaks, (64, 128, 64), 0, wl, True), .905, motion=turn(160, 1))
-    add('crown', faceset('crown', ['crown'], crown, (128, 96, 96), 0, wl, True), .87, motion=turn(640 / 3, -1)); add('crowntop', faceset('crowntop', ['crown'], crown, (128, 1, 1), 0, ce), .55, motion=turn(640 / 3, -1))
+    add('crown', faceset('crown', ['crown'], crown, (128, 96, 96), 0, wl, True), .70, motion=turn(640 / 3, -1)); add('crowntop', faceset('crowntop', ['crown'], crown, (128, 1, 1), 0, ce), .55, motion=turn(640 / 3, -1))
     add('shimmer', faceset('shimmer', ['shimmer'], shimmer, (64, 64, 128), 0, wl), .94, motion=turn(800 / 3, 1))
     for k, d in (('sun', .80), ('corona', .79), ('cover', .76), ('comethead', .88)): add(k, P[k], d)
-    add('meteors', None, .93, lines=18); add('comet', None, .92, lines=72)
+    add('meteors', None, .93, lines=18); add('comet', None, .92, lines=120)
     for k in ('meteors', 'comet'): del L[k]['items']
     face = [round(float(v), 4) for f in FACES for v in np.radians([np.degrees(dirs(f['P0'], f['P1'], f['P2'], 1, 1)[0][0, 0]), 18. if f['name'][:4] == 'wall' else dirs(f['P0'], f['P1'], f['P2'], 1, 1)[1][0, 0]])]
+    for l in L.values(): stack.resolved(l.get('items') or [], CU + 26)
     SK = {'magika_aurora': (0, 'stars rays1 rays1top rays2 crown crowntop'), 'magika_starfall': (1, 'many meteors comet comethead'), 'magika_eclipse': (2, 'stars sun corona cover'), 'sea_squall': (3, 'stars clouds sun'),
           'sea_doldrums': (4, 'stars sun'), 'sea_tide': (5, 'twinkle moon shimmer sun'), 'sea_kraken': (6, 'stars clouds sun')}
     for s, (mode, ls) in SK.items():
-        ls = ['base', 'dome'] + ls.split()
-        doc = {'size': .86, 'script': {'id': 'weather', 'mode': mode, 'colors': CU + 25, 'faces': face}, 'layers': [dict(id=k, **L[k]) for k in ls]}
+        ls = ['base'] + ls.split()
+        doc = {'size': .86, 'script': {'id': 'weather', 'mode': mode, 'colors': CU + 26, 'faces': face}, 'blends': stack.blendlines(), 'layers': [dict(id=k, **L[k]) for k in ls]}
         class D(yaml.SafeDumper):
             def ignore_aliases(self, d): return True
         (sky2.SKYDIR / (s + '.yml')).write_text('# generated by the sky bake tool (tools/skybake/weather.py); do not edit\n' + yaml.dump(doc, Dumper=D, sort_keys=False, default_flow_style=None, width=200))

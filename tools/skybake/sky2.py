@@ -159,11 +159,18 @@ def write_parents():
         mt = json.loads(json.dumps(m)); mt['elements'][0]['faces']['up']['tintindex'] = 0
         (d / ('_%s_t.json' % k)).write_text(json.dumps(mt))
 
+def lift(im):
+    """the game drops pixels under 10 percent: faint light over a dark sky keeps its strength at 10 percent with a darker colour"""
+    if im.mode != 'RGBA': return im
+    p = np.array(im).astype(float); a = p[..., 3]; m = (a > 0) & (a < 26); light = p[..., :3].max(-1) * a / 255 >= .6
+    p[..., :3][m] *= (a[m] / 26)[:, None]; p[..., 3] = np.where(m, np.where(light, 26, 0), np.where((a > 244) & (a < 255), 244, a))
+    return Image.fromarray(np.round(p).astype(np.uint8), 'RGBA')
+
 def asset(sky, layer, name, png, parent, tint=False, mcmeta=None, frame=None):
     """One item: texture + model + item definition. Returns the item model id."""
     rel = '%s/%s/%s' % (sky, layer, name) + ('/f%02d' % frame if frame is not None else '')
     tex = ASSETS / 'textures/item/baked' / (rel + '.png'); tex.parent.mkdir(parents=True, exist_ok=True)
-    png.save(tex, optimize=True)
+    lift(png).save(tex, optimize=True)
     if mcmeta: (tex.parent / (tex.name + '.mcmeta')).write_text(json.dumps(mcmeta))
     mod = ASSETS / 'models/item/baked' / (rel + '.json'); mod.parent.mkdir(parents=True, exist_ok=True)
     tid = 'skyboxengine:item/baked/' + rel

@@ -7,5 +7,6 @@ public enum SkyboxReason {
     BIOME,
     COMMAND,
     PLUGIN,
-    CUSTOM
+    CUSTOM,
+    TEST
 }

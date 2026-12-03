@@ -19,7 +19,7 @@ public final class WeatherColors {
             CROWN = STARS + 10, MOON = STARS + 11, SHIMMER = STARS + 12, CLOUDS = STARS + 13;
     public static final int FACES = 42;
     /** one cloud colour per face, then the near and the far curtain at 12 compass points */
-    public static final int CURTAINS = CLOUDS + FACES, COMET = CURTAINS + 24, COUNT = COMET + 1;
+    public static final int CURTAINS = CLOUDS + FACES, COMET = CURTAINS + 24, SUN_SKY = COMET + 1, COUNT = SUN_SKY + 1;
 
     final int mode;
     final double i, f, sec, sunX, sunY, day, low;
@@ -46,6 +46,17 @@ public final class WeatherColors {
             }
         }
         out[NADIR] = rgb(sky(0, -1, 0, LIGHT));
+        if (i > 0.05 && (mode == SQUALL || mode == KRAKEN)) {
+            // the thinnest cloud still covers a tenth of the sky with the cloud colour: the sky behind makes up for it
+            double k = (1 - VEIL * (1 - smooth(0.05, 0.6, i))) / (1 - VEIL);
+            brighten(out, 0, 1 + 5 * 8, k);
+        }
+        if (mode == STARFALL || mode == TIDE) {                     // the milky way / moon picture covers everything
+            brighten(out, 0, NADIR + 1, 1 / (1 - VEIL));
+        }
+        if (mode == TIDE) {                                         // the shimmer covers the walls
+            brighten(out, 1 + 8, NADIR, 1 / (1 - VEIL));
+        }
         double[] top = skyAt(0, 0.35, 0.5), sun = sky(sunX, sunY, 0, 0.5);
         double open = open();
         double stars = starlight();
@@ -56,6 +67,7 @@ public final class WeatherColors {
         double tw = 0.25 * Math.sin(sec * 0.35 * 2 * Math.PI);
         out[TWINKLE_A] = fade(top, 1, 1, 1, i * (0.75 + tw) * (1 + 0.3 * f) + (1 - i) * (1 - day));
         out[TWINKLE_B] = fade(top, 1, 1, 1, i * (0.75 - tw) * (1 + 0.3 * f) + (1 - i) * (1 - day));
+        out[SUN_SKY] = rgb(sun);
         double up = smooth(-0.08, 0.02, sunY);
         if (mode == ECLIPSE) {
             out[HALO] = plus(sun, 1, 0.97, 0.85, 0.64 * (1 - 0.7 * i));
@@ -94,6 +106,15 @@ public final class WeatherColors {
 
     /** the light end of the cloud noise: the dome carries it, the cloud pictures darken it */
     static final double LIGHT = 0.15;
+
+    private static void brighten(int[] out, int from, int to, double k) {
+        for (int n = from; n < to; n++) {
+            out[n] = rgb(scale(c(out[n] >> 16 & 255, out[n] >> 8 & 255, out[n] & 255), k / 255));
+        }
+    }
+
+    /** opacity of the thinnest see-through pixel the game draws */
+    private static final double VEIL = 26 / 255.0;
 
     private double[] skyAt(double az, double el, double cloud) {
         return sky(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el), cloud);

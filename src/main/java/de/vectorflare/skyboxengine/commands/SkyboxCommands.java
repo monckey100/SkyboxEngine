@@ -7,9 +7,15 @@ import de.vectorflare.skyboxengine.manager.PlayerSkyboxData;
 import de.vectorflare.skyboxengine.skybox.ActiveSkybox;
 import de.vectorflare.skyboxengine.skybox.SkyStyle;
 import de.vectorflare.skyboxengine.skybox.SkyboxReason;
+import de.vectorflare.skyboxengine.skybox.baked.SkyTest;
+import de.vectorflare.skyboxengine.tintcolor.premade.ShowProvider;
 import de.vectorflare.skyboxengine.util.TextOutputUtil;
 import dev.jorel.commandapi.CommandAPICommand;
 import dev.jorel.commandapi.arguments.*;
+import dev.jorel.commandapi.CommandAPI;
+import dev.jorel.commandapi.exceptions.WrapperCommandSyntaxException;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.ProxiedCommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
@@ -82,6 +88,69 @@ public class SkyboxCommands {
                     }
                     TextOutputUtil.sendMiniMessage(sender, true, "Sky style for <accent>" + player.getName() + " <base>is <accent>" + style.name().toLowerCase(java.util.Locale.ROOT));
                 });
+    }
+
+    /**
+     * Looks at any sky from where the player stands: test sky NAME [show], test time TICK, test cycle (a day a minute),
+     * test off. The show value (0-255) is the strength of a conducted weather sky: 200 = full, 255 = end of its finale.
+     */
+    public static CommandAPICommand getTestCommand() {
+        return new CommandAPICommand("test")
+                .withPermission("skyboxengine.command.test")
+                .withSubcommand(new CommandAPICommand("sky")
+                        .withArguments(new StringArgument("skybox").replaceSuggestions(ArgumentSuggestions.strings(info -> getRegisteredSkyboxes())))
+                        .withOptionalArguments(new IntegerArgument("show", 0, 255))
+                        .executes((sender, args) -> {
+                            Player player = player(sender);
+                            String name = args.getUnchecked("skybox");
+                            Settings.SkyboxSettings sky = ConfigManager.getSkyboxSettings(name);
+                            if (sky == null) {
+                                TextOutputUtil.sendMiniMessage(player, true, "<red>There is no sky called " + name);
+                                return;
+                            }
+                            endTest(player);
+                            ShowProvider.set(player, args.getOrDefaultUnchecked("show", 200));
+                            SkyboxEngine.getPlayerSkyboxManager().getSkyboxData(player)
+                                    .addActivePlayerSkybox(new ActiveSkybox(sky, SkyboxReason.TEST, 0));
+                            TextOutputUtil.sendMiniMessage(player, true, "Showing <accent>" + name);
+                        }))
+                .withSubcommand(new CommandAPICommand("time")
+                        .withArguments(new IntegerArgument("tick", 0, 23999))
+                        .executes((sender, args) -> {
+                            Player player = player(sender);
+                            int tick = args.getUnchecked("tick");
+                            SkyTest.set(player.getUniqueId(), tick, 0);
+                            TextOutputUtil.sendMiniMessage(player, true, "Sky time held at <accent>" + tick);
+                        }))
+                .withSubcommand(new CommandAPICommand("cycle")
+                        .executes((sender, args) -> {
+                            Player player = player(sender);
+                            SkyTest.set(player.getUniqueId(), 0, 20);
+                            TextOutputUtil.sendMiniMessage(player, true, "A whole sky day now takes a minute");
+                        }))
+                .withSubcommand(new CommandAPICommand("off")
+                        .executes((sender, args) -> {
+                            Player player = player(sender);
+                            endTest(player);
+                            SkyTest.clear(player.getUniqueId());
+                            ShowProvider.clear(player.getUniqueId());
+                            TextOutputUtil.sendMiniMessage(player, true, "Back to the normal sky");
+                        }));
+    }
+
+    /** also "execute as PLAYER run ..." from the console */
+    private static Player player(CommandSender sender) throws WrapperCommandSyntaxException {
+        if ((sender instanceof ProxiedCommandSender p ? p.getCallee() : sender) instanceof Player player) {
+            return player;
+        }
+        throw CommandAPI.failWithString("Only a player can look at a sky");
+    }
+
+    private static void endTest(Player player) {
+        PlayerSkyboxData data = SkyboxEngine.getPlayerSkyboxManager().getSkyboxData(player);
+        if (data.playerSkyboxes.removeIf(s -> s.reason == SkyboxReason.TEST)) {
+            data.changeRenderedPlayerSkybox();
+        }
     }
 
     public static CommandAPICommand getInfoCommand() {

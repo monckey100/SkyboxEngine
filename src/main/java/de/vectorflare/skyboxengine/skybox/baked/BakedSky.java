@@ -85,7 +85,8 @@ public final class BakedSky {
     private final SkyScript script;
     private final SkyFrame frame = new SkyFrame(this);
     private final int updateTicks;
-    private final int[] colors;  // the palette as last sent
+    private final int own;       // how many of the colours are the sky's own; the rest are blends of them
+    private final int[] colors;  // the colours as last sent
 
     private double d;            // blocks per unit of the file
     private int tickCounter;
@@ -99,8 +100,9 @@ public final class BakedSky {
         this.updateTicks = Math.max(1, SkyboxEngine.getConfigInstance().getUpdateTicks());
         this.script = file.scriptId == null ? null : SkyScripts.create(file.scriptId);
         frame.params = file.scriptParams;
-        this.colors = file.palette != null ? new int[file.palette.colors().length]
-                : file.scriptParams.get("colors") instanceof Number n ? new int[n.intValue()] : null;
+        this.own = file.palette != null ? file.palette.colors().length
+                : file.scriptParams.get("colors") instanceof Number n ? n.intValue() : 0;
+        this.colors = own == 0 ? null : new int[own + file.blends.size()];
         for (SkyFile.Layer l : file.layers) {
             LayerState ls = new LayerState(l);
             for (SkyFile.Item it : l.items()) {
@@ -126,7 +128,8 @@ public final class BakedSky {
     }
 
     private long clock() {
-        return Math.floorMod(player.getWorld().getGameTime(), 24000L);
+        Long test = SkyTest.clock(player.getUniqueId());
+        return test != null ? test : Math.floorMod(player.getWorld().getGameTime(), 24000L);
     }
 
     // ---- lifecycle ----
@@ -243,7 +246,7 @@ public final class BakedSky {
         frame.T = t;
         frame.gameTime01 = t / 24000.0;
         frame.seconds = frame.gameTime01 * 1200;
-        frame.dayTime = Math.floorMod(player.getPlayerTime(), 24000L);
+        frame.dayTime = SkyTest.clock(player.getUniqueId()) != null ? t : Math.floorMod(player.getPlayerTime(), 24000L);
         frame.show = ShowProvider.get(player.getUniqueId());
     }
 
@@ -272,9 +275,11 @@ public final class BakedSky {
         boolean any = false;
         int[] now = new int[colors.length];
         if (file.palette == null) {
-            script.colors(frame, now);
+            int[] scripted = new int[own];
+            script.colors(frame, scripted);
+            System.arraycopy(scripted, 0, now, 0, own);
         }
-        for (int i = 0; file.palette != null && i < now.length; i++) {
+        for (int i = 0; file.palette != null && i < own; i++) {
             now[i] = file.palette.at(i, t);
         }
         for (SkyFile.Pulse p : file.palette == null ? List.<SkyFile.Pulse>of() : file.palette.pulses()) {
@@ -282,11 +287,15 @@ public final class BakedSky {
             int c = now[p.color()];
             now[p.color()] = (int) ((c >> 16 & 255) * k) << 16 | (int) ((c >> 8 & 255) * k) << 8 | (int) ((c & 255) * k);
         }
+        // Neighbouring pieces of the colour grid share their border colours, so all of them step together.
+        boolean grid = false;
+        for (int i = own; i < now.length; i++) {
+            now[i] = blend(file.blends.get(i - own), now);
+            grid |= off(now[i], colors[i]) >= 2;
+        }
         for (int i = 0; i < now.length; i++) {
-            int a = now[i], b = colors[i];
-            int off = Math.max(Math.abs((a >> 16 & 255) - (b >> 16 & 255)),
-                    Math.max(Math.abs((a >> 8 & 255) - (b >> 8 & 255)), Math.abs((a & 255) - (b & 255))));
-            if (off >= 2 || !spawned) {
+            int a = now[i];
+            if (i < own ? off(a, colors[i]) >= 2 || !spawned : grid && a != colors[i] || !spawned) {
                 colors[i] = a;
                 changed[i] = true;
                 any = true;
@@ -308,6 +317,29 @@ public final class BakedSky {
                 }
             }
         }
+    }
+
+    private static int off(int a, int b) {
+        return Math.max(Math.abs((a >> 16 & 255) - (b >> 16 & 255)),
+                Math.max(Math.abs((a >> 8 & 255) - (b >> 8 & 255)), Math.abs((a & 255) - (b & 255))));
+    }
+
+    private static int blend(SkyFile.Blend mix, int[] from) {
+        float r = 0.5f, g = 0.5f, b = 0.5f;
+        for (int k = 0; k < mix.from().length; k++) {
+            int c = from[mix.from()[k]];
+            float w = mix.weight()[k];
+            r += (c >> 16 & 255) * w;
+            g += (c >> 8 & 255) * w;
+            b += (c & 255) * w;
+        }
+        // a mix can come out brighter than a screen can show: dim it as a whole, or its colour would shift
+        float k = Math.min(1, 255 / Math.max(r, Math.max(g, b)));
+        return level(r * k) << 16 | level(g * k) << 8 | level(b * k);
+    }
+
+    private static int level(float v) {
+        return Math.max(0, Math.min(255, (int) v));
     }
 
     // ---- motion ----

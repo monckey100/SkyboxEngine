@@ -62,6 +62,13 @@ public final class SkyFile {
                         int[] window) {
     }
 
+    /**
+     * A colour worked out from others: the sum of colors[from[k]] * weight[k]. The points of a sky's solid colour grid
+     * are such mixes, so a sky needs only a few dozen real colours. Their indices follow the sky's own colours.
+     */
+    public record Blend(int[] from, float[] weight) {
+    }
+
     public final String name;
     public final double size;
     public final String scriptId;
@@ -69,15 +76,17 @@ public final class SkyFile {
     public final List<Layer> layers;
     /** null when the sky has no clock-driven colours */
     public final Palette palette;
+    public final List<Blend> blends;
 
     private SkyFile(String name, double size, String scriptId, Map<String, Object> scriptParams, List<Layer> layers,
-                    Palette palette) {
+                    Palette palette, List<Blend> blends) {
         this.name = name;
         this.size = size;
         this.scriptId = scriptId;
         this.scriptParams = scriptParams;
         this.layers = layers;
         this.palette = palette;
+        this.blends = blends;
     }
 
     /** @throws IllegalArgumentException on a missing or malformed key (the caller logs it and draws nothing) */
@@ -106,7 +115,23 @@ public final class SkyFile {
             throw new IllegalArgumentException("no layers");
         }
         return new SkyFile(name, size, scriptId, Collections.unmodifiableMap(params), List.copyOf(layers),
-                parsePalette(yaml.getConfigurationSection("palette")));
+                parsePalette(yaml.getConfigurationSection("palette")), parseBlends(yaml.getStringList("blends")));
+    }
+
+    /** one colour per line: "index:weight index:weight ..." */
+    private static List<Blend> parseBlends(List<String> lines) {
+        List<Blend> out = new ArrayList<>();
+        for (String line : lines) {
+            String[] parts = line.split(" ");
+            Blend b = new Blend(new int[parts.length], new float[parts.length]);
+            for (int i = 0; i < parts.length; i++) {
+                int colon = parts[i].indexOf(':');
+                b.from()[i] = Integer.parseInt(parts[i], 0, colon, 10);
+                b.weight()[i] = Float.parseFloat(parts[i].substring(colon + 1));
+            }
+            out.add(b);
+        }
+        return List.copyOf(out);
     }
 
     private static Palette parsePalette(ConfigurationSection s) {
