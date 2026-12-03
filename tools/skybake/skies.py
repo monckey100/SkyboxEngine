@@ -292,7 +292,7 @@ def timevoid():
         col += vec3(0.75, 0.80, 0.95) * 0.12 * exp(-abs(r - tk * 3.0) * 12.0) * (1.0 - tk) * (1.0 - tk) * tvFade(d);
     }
     return addOverCut(col, BRIGHT, tvBase(d), 0.004);"""
-    s.layer('ripple', frag(TV_COMMON, ripple), prism_faces(), low, distance=0.95,
+    s.layer('ripple', frag(TV_COMMON, ripple), prism_faces(), low, distance=0.75,
             frames={'count': 20, 'period': 20, 'dt': 1 / 24000.0})
     s.write()
 

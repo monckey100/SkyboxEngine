@@ -99,7 +99,8 @@ public final class BakedSky {
         this.updateTicks = Math.max(1, SkyboxEngine.getConfigInstance().getUpdateTicks());
         this.script = file.scriptId == null ? null : SkyScripts.create(file.scriptId);
         frame.params = file.scriptParams;
-        this.colors = file.palette == null ? null : new int[file.palette.colors().length];
+        this.colors = file.palette != null ? new int[file.palette.colors().length]
+                : file.scriptParams.get("colors") instanceof Number n ? new int[n.intValue()] : null;
         for (SkyFile.Layer l : file.layers) {
             LayerState ls = new LayerState(l);
             for (SkyFile.Item it : l.items()) {
@@ -270,10 +271,13 @@ public final class BakedSky {
         boolean[] changed = new boolean[colors.length];
         boolean any = false;
         int[] now = new int[colors.length];
-        for (int i = 0; i < now.length; i++) {
+        if (file.palette == null) {
+            script.colors(frame, now);
+        }
+        for (int i = 0; file.palette != null && i < now.length; i++) {
             now[i] = file.palette.at(i, t);
         }
-        for (SkyFile.Pulse p : file.palette.pulses()) {
+        for (SkyFile.Pulse p : file.palette == null ? List.<SkyFile.Pulse>of() : file.palette.pulses()) {
             double k = 1 + p.amount() * (Math.cos(2 * Math.PI * (t / p.period() + p.phase())) - 1) / 2;
             int c = now[p.color()];
             now[p.color()] = (int) ((c >> 16 & 255) * k) << 16 | (int) ((c >> 8 & 255) * k) << 8 | (int) ((c & 255) * k);

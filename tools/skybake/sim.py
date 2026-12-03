@@ -73,7 +73,7 @@ def simulate(sky, T, line_fn=None):
                     col = np.zeros(dirs.shape[:2] + (4,)); al = ((argb >> 24) & 255) / 255
                     if al < 0.1: continue
                     col[..., 0] = ((argb >> 16) & 255) / 255; col[..., 1] = ((argb >> 8) & 255) / 255; col[..., 2] = (argb & 255) / 255; col[..., 3] = al
-                    layers_hits.append((t, col, ok, False))
+                    layers_hits.append((t, col, ok, False, np.linalg.norm((A_ + B_) / 2)))
                 continue
             mo = L.get('motion')
             for e in L['items']:
@@ -101,15 +101,15 @@ def simulate(sky, T, line_fn=None):
                     col[..., :3] *= np.clip(c_['offset'] + c_['amount'] * np.cos(2 * np.pi * (f + mo.get('phase', 0))), 0, 1)
                 elif e.get('tint') and 'tint_fn' in globals(): col[..., :3] *= tint_fn(L['id'], T)
                 opaque = tex.shape[2] == 4 and tex[..., 3].min() >= 1.0
-                layers_hits.append((t, col, ok & (col[..., 3] >= 0.1), opaque))
+                layers_hits.append((t, col, ok & (col[..., 3] >= 0.1), opaque, np.linalg.norm(P0 + (E1 + E2) / 2)))
         img = np.zeros(dirs.shape[:2] + (3,)); depth = np.full(dirs.shape[:2], np.inf)
-        for t, col, ok, opq in layers_hits:            # solid pass: nearest opaque
+        for t, col, ok, opq, _ in layers_hits:            # solid pass: nearest opaque
             if not opq: continue
             m = ok & (t < depth); img[m] = col[m, :3]; depth[m] = t[m]
         trans = [h for h in layers_hits if not h[3]]
-        trans.sort(key=lambda h: -np.nanmedian(np.where(h[2], h[0], np.nan)) if h[2].any() else 0)
-        for t, col, ok, opq in trans:                  # far to near, alpha blend, depth tested against the base
-            m = ok & (t < depth)
+        trans.sort(key=lambda h: -h[4])                # the game's order: distance to the quad's centre, depth written
+        for t, col, ok, opq, _ in trans:
+            m = ok & (t < depth * 1.00001); depth[m] = t[m]
             a = col[..., 3:4]
             img[m] = img[m] * (1 - a[m]) + col[m, :3] * a[m]
         out[k] = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)

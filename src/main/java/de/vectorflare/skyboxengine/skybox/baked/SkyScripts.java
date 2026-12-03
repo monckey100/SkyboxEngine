@@ -2,6 +2,7 @@ package de.vectorflare.skyboxengine.skybox.baked;
 
 import de.vectorflare.skyboxengine.skybox.baked.scripts.FourthScript;
 import de.vectorflare.skyboxengine.skybox.baked.scripts.OceanScript;
+import de.vectorflare.skyboxengine.skybox.baked.scripts.WeatherScript;
 
 import java.util.Map;
 import java.util.function.Supplier;
@@ -11,7 +12,8 @@ public final class SkyScripts {
 
     private static final Map<String, Supplier<SkyScript>> REGISTRY = Map.of(
             "fourth", FourthScript::new,
-            "ocean", OceanScript::new
+            "ocean", OceanScript::new,
+            "weather", WeatherScript::new
     );
 
     private SkyScripts() {
