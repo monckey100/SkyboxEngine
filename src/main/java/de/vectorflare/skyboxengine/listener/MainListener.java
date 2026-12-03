@@ -15,5 +15,8 @@ public class MainListener implements Listener {
     @EventHandler
     public void onLeave(PlayerQuitEvent event) {
         SkyboxEngine.getPlayerSkyboxManager().removePlayer(event.getPlayer());
+        if (SkyboxEngine.getInstance().getFogListener() != null) {
+            SkyboxEngine.getInstance().getFogListener().forget(event.getPlayer().getUniqueId());
+        }
     }
 }

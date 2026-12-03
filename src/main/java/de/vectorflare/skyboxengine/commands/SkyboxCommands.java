@@ -5,6 +5,7 @@ import de.vectorflare.skyboxengine.config.ConfigManager;
 import de.vectorflare.skyboxengine.config.Settings;
 import de.vectorflare.skyboxengine.manager.PlayerSkyboxData;
 import de.vectorflare.skyboxengine.skybox.ActiveSkybox;
+import de.vectorflare.skyboxengine.skybox.SkyStyle;
 import de.vectorflare.skyboxengine.skybox.SkyboxReason;
 import de.vectorflare.skyboxengine.util.TextOutputUtil;
 import dev.jorel.commandapi.CommandAPICommand;
@@ -55,6 +56,33 @@ public class SkyboxCommands {
                 });
     }
 
+
+    public static CommandAPICommand getSkyStyleCommand() {
+        return new CommandAPICommand("skystyle")
+                .withArguments(new EntitySelectorArgument.OnePlayer("target"))
+                .withArguments(new StringArgument("style").replaceSuggestions(ArgumentSuggestions.strings("shader", "baked")))
+                .executes((sender, args) -> {
+                    Player player = args.getUnchecked("target");
+                    if (player == null) {
+                        return;
+                    }
+                    String raw = args.getUnchecked("style");
+                    SkyStyle style;
+                    try {
+                        style = SkyStyle.valueOf(raw.toUpperCase(java.util.Locale.ROOT));
+                    } catch (IllegalArgumentException e) {
+                        TextOutputUtil.sendMiniMessage(sender, true, "<red>Style must be shader or baked");
+                        return;
+                    }
+                    PlayerSkyboxData data = SkyboxEngine.getPlayerSkyboxManager().getSkyboxData(player);
+                    boolean changed = SkyboxEngine.getPlayerSkyboxManager().setSkyStyle(player, style);
+                    // Re-render also when the style was unknown (waitForSkyStyle holds the sky back until now)
+                    if (changed && data != null) {
+                        data.changeRenderedPlayerSkybox(true);
+                    }
+                    TextOutputUtil.sendMiniMessage(sender, true, "Sky style for <accent>" + player.getName() + " <base>is <accent>" + style.name().toLowerCase(java.util.Locale.ROOT));
+                });
+    }
 
     public static CommandAPICommand getInfoCommand() {
         return new CommandAPICommand("info")

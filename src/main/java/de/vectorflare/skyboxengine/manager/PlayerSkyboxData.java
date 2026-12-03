@@ -6,8 +6,11 @@ import de.vectorflare.skyboxengine.config.Settings;
 import de.vectorflare.skyboxengine.skybox.ActiveSkybox;
 import de.vectorflare.skyboxengine.skybox.PlayerSkybox;
 import de.vectorflare.skyboxengine.skybox.SkyboxReason;
+import de.vectorflare.skyboxengine.skybox.SkyStyle;
 import org.bukkit.entity.Player;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.PriorityQueue;
 
 public class PlayerSkyboxData {
@@ -115,6 +118,25 @@ public class PlayerSkyboxData {
 
     }
 
+    private static final Set<String> warnedMissingBaked = ConcurrentHashMap.newKeySet();
+
+    /** The sky actually drawn: the baked version for BAKED-style players that have one, else the sky itself. */
+    private Settings.SkyboxSettings effectiveSettings(Settings.SkyboxSettings sky) {
+        SkyStyle style = SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player);
+        String baked = sky.getBaked();
+        if (style != SkyStyle.BAKED || baked == null || baked.isEmpty()) {
+            return sky;
+        }
+        Settings.SkyboxSettings bakedSky = ConfigManager.getSkyboxSettings(baked);
+        if (bakedSky == null) {
+            if (warnedMissingBaked.add(baked)) {
+                SkyboxEngine.warning("Baked sky '" + baked + "' is not in the skyboxRegistry, using the shader sky instead");
+            }
+            return sky;
+        }
+        return bakedSky;
+    }
+
     public void changeRenderedPlayerSkybox() {
         changeRenderedPlayerSkybox(false);
     }
@@ -130,8 +152,17 @@ public class PlayerSkyboxData {
             }
             return;
         }
+        // Style not known yet: draw nothing until DepartedPacks sends it (skystyle command re-renders)
+        if (SkyboxEngine.getConfigInstance().isWaitForSkyStyle()
+                && SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player) == null) {
+            if (renderedPlayerSkybox != null) {
+                renderedPlayerSkybox.removeSkybox();
+                renderedPlayerSkybox = null;
+            }
+            return;
+        }
         ActiveSkybox skybox = playerSkyboxes.peek();
-
+        Settings.SkyboxSettings effective = skybox == null ? null : effectiveSettings(skybox.skybox);
 
         if (skybox == null) {
             // Remove Rendered Skybox if none is active now
@@ -142,7 +173,7 @@ public class PlayerSkyboxData {
             return;
         }
         // nothing to do rendered Skybox and new Skybox and new skybox have the same settings
-        if (!force && renderedPlayerSkybox != null && skybox.skybox == renderedPlayerSkybox.getSettings()) {
+        if (!force && renderedPlayerSkybox != null && effective == renderedPlayerSkybox.getSettings()) {
             return;
         }
         // Clear Old Skybox if it exists
@@ -154,7 +185,7 @@ public class PlayerSkyboxData {
             return;
         }
         // render the new skybox
-        renderedPlayerSkybox = new PlayerSkybox(player,skybox.skybox);
+        renderedPlayerSkybox = new PlayerSkybox(player,effective);
         renderedPlayerSkybox.createSkybox();
     }
 

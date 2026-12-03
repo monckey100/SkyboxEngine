@@ -13,6 +13,9 @@ import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class PlayerSkybox {
 
     private final Player player;
@@ -20,6 +23,9 @@ public class PlayerSkybox {
     private final Settings.SkyboxSettings settings;
 
     private WrapperEntity skyboxEntity;
+    // Baked sky box: one display per face of BakedBox.FACES (same order)
+    private final List<WrapperEntity> bakedEntities = new ArrayList<>();
+    private float bakedDistance;
 
     @Setter
     private TintProvider tintProvider;
@@ -32,6 +38,11 @@ public class PlayerSkybox {
     // the render distance (measured sideways as well), so the panel's corners must stay inside that.
     private float panelDistance() {
         return Math.max(24f, Math.min(90f, getBaseSize() * 0.30f));
+    }
+    // Baked box circumradius. Vanilla fogs everything past ~90 % of the render distance and computes fog per VERTEX,
+    // so every face corner (all at horizontal distance <= D) must stay inside it.
+    private float bakedDistance() {
+        return getBaseSize() * 0.86f;
     }
     private Location eye() {
         Location eye = player.getEyeLocation();
@@ -70,6 +81,10 @@ public class PlayerSkybox {
         Location spawn = player.getLocation();
         spawn.setPitch(0);
         spawn.setYaw(0);
+        if (settings.isBakedBox()) {
+            createBakedBox();
+            return;
+        }
         skyboxEntity = ItemDisplays.spawnVFX(new ItemStack(Material.LEATHER_HORSE_ARMOR),spawn,player);
         ItemDisplays.setDisplayModel(skyboxEntity,getSkyboxModel());
         if (settings.isScreenPanel()) {
@@ -89,7 +104,40 @@ public class PlayerSkybox {
         }
     }
 
+    private void createBakedBox() {
+        bakedDistance = bakedDistance();
+        String prefix = settings.getSkyboxId();
+        for (BakedBox.Face face : BakedBox.FACES) {
+            WrapperEntity entity = ItemDisplays.spawnVFX(new ItemStack(Material.LEATHER_HORSE_ARMOR), player.getLocation(), player);
+            ItemDisplays.setDisplayModel(entity, NamespacedKey.fromString(prefix + "/" + face.name()));
+            BakedBox.apply(entity, face, bakedDistance);
+            ItemDisplays.setDisplayRenderDistance(entity, 1000);
+            ItemDisplays.setDisplayTeleportInterpolation(entity, 1);
+            ItemDisplays.setDisplayTransformationInterpolation(entity, 0);
+            ItemDisplays.teleportDisplay(entity, eye());
+            bakedEntities.add(entity);
+        }
+    }
+
+    private void tickBakedBox() {
+        float d = bakedDistance();
+        boolean resize = d != bakedDistance;
+        bakedDistance = d;
+        Location eye = eye();
+        for (int i = 0; i < bakedEntities.size(); i++) {
+            WrapperEntity entity = bakedEntities.get(i);
+            if (resize) {
+                BakedBox.apply(entity, BakedBox.FACES.get(i), d);
+            }
+            ItemDisplays.teleportDisplay(entity, eye);
+        }
+    }
+
     public void tickSkybox() {
+        if (settings.isBakedBox()) {
+            tickBakedBox();
+            return;
+        }
         if (settings.isScreenPanel()) {
             ItemDisplays.teleportDisplay(skyboxEntity, eye());
             return;
@@ -116,6 +164,16 @@ public class PlayerSkybox {
         removeSkybox(0);
     }
     public void removeSkybox(int delay) {
+        if (settings.isBakedBox()) {
+            List<WrapperEntity> entities = new ArrayList<>(bakedEntities);
+            bakedEntities.clear();
+            if (delay > 0) {
+                Bukkit.getScheduler().runTaskLater(SkyboxEngine.getInstance(), () -> entities.forEach(WrapperEntity::remove), delay);
+            } else {
+                entities.forEach(WrapperEntity::remove);
+            }
+            return;
+        }
         if (delay > 0)  {
             Bukkit.getScheduler().runTaskLater(SkyboxEngine.getInstance(),() -> skyboxEntity.remove(),delay);
         }

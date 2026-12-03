@@ -5,7 +5,9 @@ import de.exlll.configlib.Configuration;
 import de.exlll.configlib.Ignore;
 import lombok.Getter;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @SuppressWarnings("FieldMayBeFinal")
@@ -43,6 +45,14 @@ public final class Settings {
     private int biomeSkyboxPriority = 100;
     private int commandSkyboxPriority = 50;
 
+    @Comment({"true: a player whose sky style (/skyboxengine skystyle) is not known yet gets no sky until it arrives",
+            "(DepartedPacks sends it shortly after join). false: unknown = shader style."})
+    private boolean waitForSkyStyle = false;
+
+    @Comment({"Dimension keys (e.g. minecraft:heaven) whose players get a fog-free copy of the dimension type,",
+            "so a baked sky far away is not hazed. Needs the generated datapack (loads on the next server start)."})
+    private List<String> fogFreeSkyWorlds = new ArrayList<>();
+
 
 
 
@@ -61,6 +71,15 @@ public final class Settings {
         // A pre-rendered sky: one flat picture panel that always faces the camera (billboard), drawn by the vanilla
         // item renderer with no sky shader. skyboxId = its item model. The model is a 3 x 1.6875 block panel.
         private boolean screenPanel = false;
+
+        // A pre-rendered sky drawn by vanilla as 12 flat faces around the eye (6 upright walls of a hexagonal prism
+        // + its top and bottom as 3 rhombi each). skyboxId = the item model PREFIX, face i uses the item model
+        // <skyboxId>/<faceName> (e.g. skyboxengine:baked/heaven/wall0).
+        private boolean bakedBox = false;
+
+        // Registry name of the baked version of this sky, used for players whose sky style is BAKED.
+        // Empty = this sky has no baked version.
+        private String baked = "";
 
 
         public SkyboxSettings() {

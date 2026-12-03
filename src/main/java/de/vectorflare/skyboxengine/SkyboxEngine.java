@@ -49,6 +49,9 @@ public final class SkyboxEngine extends JavaPlugin {
     static SkyboxAPI api;
 
     @Getter
+    private de.vectorflare.skyboxengine.fog.FogFreeDimensionListener fogListener;
+
+    @Getter
     private static Data data;
 
     @Override
@@ -111,12 +114,19 @@ public final class SkyboxEngine extends JavaPlugin {
         registerCommands();
         registerListeners();
 
+        de.vectorflare.skyboxengine.fog.SkyDatapack.install();
+        fogListener = new de.vectorflare.skyboxengine.fog.FogFreeDimensionListener();
+        PacketEvents.getAPI().getEventManager().registerListener(fogListener);
+
         data = YamlConfigurations.update(new File(getDataFolder(),"data.yml").toPath(),Data.class,ConfigManager.createConfigProperties());
     }
 
     @Override
     public void onDisable() {
         getLogger().info("Disabling Skybox Engine");
+        if (fogListener != null) {
+            PacketEvents.getAPI().getEventManager().unregisterListener(fogListener);
+        }
         CommandAPI.onDisable();
         saveData();
     }

@@ -7,18 +7,35 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
+import de.vectorflare.skyboxengine.skybox.SkyStyle;
+
 import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 
 public class PlayerSkyboxManager {
 
     private final HashMap<UUID, PlayerSkyboxData> playerSkyboxes = new HashMap<>();
 
+    // Per-player sky style, memory only (DepartedPacks sends it again after every join)
+    private final Map<UUID, SkyStyle> skyStyles = new ConcurrentHashMap<>();
+
     private final BukkitTask updateTask = Bukkit.getScheduler().runTaskTimerAsynchronously(SkyboxEngine.getInstance(),this::tickHandler,0,1);
 
 
     public PlayerSkyboxData getSkyboxData(Player player) {
         return playerSkyboxes.get(player.getUniqueId());
+    }
+
+    /** @return the style, or null while DepartedPacks has not sent it yet */
+    public SkyStyle getSkyStyle(Player player) {
+        return skyStyles.get(player.getUniqueId());
+    }
+
+    /** @return true if the stored style changed */
+    public boolean setSkyStyle(Player player, SkyStyle style) {
+        return skyStyles.put(player.getUniqueId(), style) != style;
     }
 
     public void tickHandler() {
@@ -30,8 +47,11 @@ public class PlayerSkyboxManager {
     }
 
     public void removePlayer(Player player) {
-        playerSkyboxes.get(player.getUniqueId()).remove();
-        playerSkyboxes.remove(player.getUniqueId());
+        skyStyles.remove(player.getUniqueId());
+        PlayerSkyboxData data = playerSkyboxes.remove(player.getUniqueId());
+        if (data != null) {
+            data.remove();
+        }
     }
 
     public void recalculateSkyboxes() {
