@@ -71,6 +71,7 @@ public class ConfigManager {
         SkyboxEngine.info("Loaded " + settings.getSkyboxRegistry().size() + " registered skyboxes");
         SkyboxEngine.info("Loaded " + settings.getDimensionSkyboxes().size() + " dimension overrides");
         SkyboxEngine.info("Loaded " + settings.getBiomeSkyboxes().size() + " biome overrides");
+        de.vectorflare.skyboxengine.skybox.baked.SkyFiles.load();
 
 
     }

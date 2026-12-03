@@ -45,6 +45,9 @@ public final class Settings {
     private int biomeSkyboxPriority = 100;
     private int commandSkyboxPriority = 50;
 
+    @Comment("Baked skies: how often (ticks) moving layers and scripted lines are updated")
+    private int updateTicks = 2;
+
     @Comment({"true: a player whose sky style (/skyboxengine skystyle) is not known yet gets no sky until it arrives",
             "(DepartedPacks sends it shortly after join). false: unknown = shader style."})
     private boolean waitForSkyStyle = false;
@@ -72,10 +75,10 @@ public final class Settings {
         // item renderer with no sky shader. skyboxId = its item model. The model is a 3 x 1.6875 block panel.
         private boolean screenPanel = false;
 
-        // A pre-rendered sky drawn by vanilla as 12 flat faces around the eye (6 upright walls of a hexagonal prism
-        // + its top and bottom as 3 rhombi each). skyboxId = the item model PREFIX, face i uses the item model
-        // <skyboxId>/<faceName> (e.g. skyboxengine:baked/heaven/wall0).
-        private boolean bakedBox = false;
+        // A pre-rendered sky built from a sky file plugins/SkyboxEngine/baked/<bakedSky>.yml (layers of flat item
+        // displays + driven text lines, written by the sky-bake tool). Empty = not a baked-sky entry; skyboxId is
+        // ignored when set.
+        private String bakedSky = "";
 
         // Registry name of the baked version of this sky, used for players whose sky style is BAKED.
         // Empty = this sky has no baked version.

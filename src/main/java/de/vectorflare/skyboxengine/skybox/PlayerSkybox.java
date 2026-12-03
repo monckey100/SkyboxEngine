@@ -3,6 +3,9 @@ package de.vectorflare.skyboxengine.skybox;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetPassengers;
 import de.vectorflare.skyboxengine.SkyboxEngine;
 import de.vectorflare.skyboxengine.config.Settings;
+import de.vectorflare.skyboxengine.skybox.baked.BakedSky;
+import de.vectorflare.skyboxengine.skybox.baked.SkyFile;
+import de.vectorflare.skyboxengine.skybox.baked.SkyFiles;
 import de.vectorflare.skyboxengine.tintcolor.TintProvider;
 import de.vectorflare.skyboxengine.util.ConversionUtils;
 import de.vectorflare.skyboxengine.util.ItemDisplays;
@@ -13,8 +16,6 @@ import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.ArrayList;
-import java.util.List;
 
 public class PlayerSkybox {
 
@@ -23,9 +24,8 @@ public class PlayerSkybox {
     private final Settings.SkyboxSettings settings;
 
     private WrapperEntity skyboxEntity;
-    // Baked sky box: one display per face of BakedBox.FACES (same order)
-    private final List<WrapperEntity> bakedEntities = new ArrayList<>();
-    private float bakedDistance;
+    // Baked sky (bakedSky: key): drawn by the layer engine from a sky file
+    private BakedSky bakedSky;
 
     @Setter
     private TintProvider tintProvider;
@@ -38,11 +38,6 @@ public class PlayerSkybox {
     // the render distance (measured sideways as well), so the panel's corners must stay inside that.
     private float panelDistance() {
         return Math.max(24f, Math.min(90f, getBaseSize() * 0.30f));
-    }
-    // Baked box circumradius. Vanilla fogs everything past ~90 % of the render distance and computes fog per VERTEX,
-    // so every face corner (all at horizontal distance <= D) must stay inside it.
-    private float bakedDistance() {
-        return getBaseSize() * 0.86f;
     }
     private Location eye() {
         Location eye = player.getEyeLocation();
@@ -81,8 +76,8 @@ public class PlayerSkybox {
         Location spawn = player.getLocation();
         spawn.setPitch(0);
         spawn.setYaw(0);
-        if (settings.isBakedBox()) {
-            createBakedBox();
+        if (isBaked()) {
+            createBakedSky();
             return;
         }
         skyboxEntity = ItemDisplays.spawnVFX(new ItemStack(Material.LEATHER_HORSE_ARMOR),spawn,player);
@@ -104,38 +99,25 @@ public class PlayerSkybox {
         }
     }
 
-    private void createBakedBox() {
-        bakedDistance = bakedDistance();
-        String prefix = settings.getSkyboxId();
-        for (BakedBox.Face face : BakedBox.FACES) {
-            WrapperEntity entity = ItemDisplays.spawnVFX(new ItemStack(Material.LEATHER_HORSE_ARMOR), player.getLocation(), player);
-            ItemDisplays.setDisplayModel(entity, NamespacedKey.fromString(prefix + "/" + face.name()));
-            BakedBox.apply(entity, face, bakedDistance);
-            ItemDisplays.setDisplayRenderDistance(entity, 1000);
-            ItemDisplays.setDisplayTeleportInterpolation(entity, 1);
-            ItemDisplays.setDisplayTransformationInterpolation(entity, 0);
-            ItemDisplays.teleportDisplay(entity, eye());
-            bakedEntities.add(entity);
-        }
+    private boolean isBaked() {
+        return !settings.getBakedSky().isEmpty();
     }
 
-    private void tickBakedBox() {
-        float d = bakedDistance();
-        boolean resize = d != bakedDistance;
-        bakedDistance = d;
-        Location eye = eye();
-        for (int i = 0; i < bakedEntities.size(); i++) {
-            WrapperEntity entity = bakedEntities.get(i);
-            if (resize) {
-                BakedBox.apply(entity, BakedBox.FACES.get(i), d);
-            }
-            ItemDisplays.teleportDisplay(entity, eye);
+    private void createBakedSky() {
+        SkyFile file = SkyFiles.get(settings.getBakedSky());
+        if (file == null) {
+            SkyboxEngine.warning("Baked sky file '" + settings.getBakedSky() + ".yml' is missing or broken, drawing nothing");
+            return;
         }
+        bakedSky = new BakedSky(player, file);
+        bakedSky.create();
     }
 
     public void tickSkybox() {
-        if (settings.isBakedBox()) {
-            tickBakedBox();
+        if (isBaked()) {
+            if (bakedSky != null) {
+                bakedSky.tick();
+            }
             return;
         }
         if (settings.isScreenPanel()) {
@@ -164,13 +146,16 @@ public class PlayerSkybox {
         removeSkybox(0);
     }
     public void removeSkybox(int delay) {
-        if (settings.isBakedBox()) {
-            List<WrapperEntity> entities = new ArrayList<>(bakedEntities);
-            bakedEntities.clear();
+        if (isBaked()) {
+            BakedSky sky = bakedSky;
+            bakedSky = null;
+            if (sky == null) {
+                return;
+            }
             if (delay > 0) {
-                Bukkit.getScheduler().runTaskLater(SkyboxEngine.getInstance(), () -> entities.forEach(WrapperEntity::remove), delay);
+                Bukkit.getScheduler().runTaskLater(SkyboxEngine.getInstance(), sky::remove, delay);
             } else {
-                entities.forEach(WrapperEntity::remove);
+                sky.remove();
             }
             return;
         }

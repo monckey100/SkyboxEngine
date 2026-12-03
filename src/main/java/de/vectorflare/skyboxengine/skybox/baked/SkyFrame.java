@@ -1,0 +1,46 @@
+package de.vectorflare.skyboxengine.skybox.baked;
+
+import org.joml.Vector3d;
+
+import java.util.Map;
+
+/**
+ * What a script sees each update: the shader clock (the world clock the shader read as GameTime) and the calls that
+ * move lines, tint layers and hide layers. Calls land directly on the player's display entities.
+ */
+public final class SkyFrame {
+
+    /** world gameTime mod 24000 */
+    public long T;
+    public double gameTime01;
+    public double seconds;
+    /** the player's time of day */
+    public long dayTime;
+    /** the "show" tint value 0..255 */
+    public int show;
+    public Map<String, Object> params = Map.of();
+
+    private final BakedSky sky;
+
+    SkyFrame(BakedSky sky) {
+        this.sky = sky;
+    }
+
+    /** Line from direction a to direction b (need not be unit), width in radians, colour ARGB. */
+    public void line(String layerId, int index, Vector3d a, Vector3d b, double widthRad, int argb) {
+        sky.setLine(layerId, index, a, b, widthRad, argb);
+    }
+
+    public void hideLine(String layerId, int index) {
+        sky.hideLine(layerId, index);
+    }
+
+    /** RGB only: the client forces the tint alpha to opaque. */
+    public void tint(String layerId, int rgb) {
+        sky.setTint(layerId, rgb);
+    }
+
+    public void visible(String layerId, boolean visible) {
+        sky.setVisible(layerId, visible);
+    }
+}

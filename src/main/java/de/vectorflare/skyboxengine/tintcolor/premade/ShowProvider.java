@@ -22,6 +22,10 @@ public class ShowProvider implements TintProvider {
         VALUES.put(player.getUniqueId(), Math.max(0, Math.min(255, value)));
     }
 
+    public static int get(UUID player) {
+        return VALUES.getOrDefault(player, 0);
+    }
+
     public static void clear(UUID player) {
         VALUES.remove(player);
     }
