@@ -1,0 +1,2 @@
+cd "$(dirname "$0")"; powershell -NoProfile -Command "\$p=$(cat cli/pid); if ((Get-CimInstance Win32_Process -Filter \"ProcessId=\$p\").CommandLine -like '*SkyTest*') { \$q=Get-Process -Id \$p; \$null=\$q.CloseMainWindow(); \$null=\$q.WaitForExit(20000) }"; sleep 1
+for k in 1 2 3; do python client.py $1 > trial.out 2>&1; cat trial.out; grep -q "exit 0" trial.out && break; echo "$(date +%T) died, starting again" >> died.log; done
