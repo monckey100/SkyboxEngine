@@ -266,34 +266,29 @@ def timevoid():
         s.layer('river_%d' % i, frag(TV_COMMON, body), prism_faces(), fine_res, distance=0.6 - 0.01 * i,
                 motion=turn(n, 20 / rate, sgn * 2 * np.pi / 24))
     # the dials overhead (p = d.xz / d.y): a turn about the vertical turns the picture in p; atan(p.x, p.y) + a shows
-    # the pattern turned by -a.
+    # the pattern turned by -a. The void's floor is a mirror: the same layers again, upside down, 1.25 times as bright
+    # (the shader skies get that from the prop of model_shader_26; the lower half has its own rivers and sand).
     dial = """
-    vec3 col = vec3(0.0);
-    if (d.y > 0.02) {
-        vec2 p = d.xz / d.y; float r = length(p); float w = 0.004 * (1.0 + r * r);
+    vec3 col = vec3(0.0); vec3 up = vec3(d.x, d.y * %s, d.z);
+    if (up.y > 0.02) {
+        vec2 p = up.xz / up.y; float r = length(p); float w = 0.004 * (1.0 + r * r);
         %s
     }
-    return addOverCut(col, BRIGHT, tvBase(d), 0.004);"""
-    s.layer('dial_outer', frag(TV_COMMON, dial % "col += vec3(0.75, 0.80, 0.90) * 0.20 * tvDial(p, r, 1.9, w, 60.0, 0.0) * tvFade(d);"),
-            prism_faces(), fine_res, distance=0.85, motion=turn([0, 1, 0], 20 * 2 * np.pi / 0.05, -2 * np.pi))
-    s.layer('dial_inner', frag(TV_COMMON, dial % "col += vec3(0.70, 0.75, 0.95) * 0.16 * tvDial(p, r, 0.5, w, 24.0, 0.0) * tvFade(d);"),
-            prism_faces(), fine_res, distance=0.84, motion=turn([0, 1, 0], 20 * 2 * np.pi / 0.2, 2 * np.pi))
-    # the trapped dial and its hand: three ticks forward then back, one per second (aMid = -mod(floor t, 4) * 30 deg)
-    s.layer('dial_trapped', frag(TV_COMMON, dial % """col += vec3(0.95, 0.80, 0.45) * 0.30 * tvDial(p, r, 1.1, w, 12.0, 0.0) * tvFade(d);
+    return addOverCut(col * %s, BRIGHT, tvBase(d), 0.004);"""
+    for tag, sy, gain in (('', '1.0', '1.0'), ('_floor', '-1.0', '1.25')):
+        s.layer('dial_outer' + tag, frag(TV_COMMON, dial % (sy, "col += vec3(0.75, 0.80, 0.90) * 0.20 * tvDial(p, r, 1.9, w, 60.0, 0.0) * tvFade(up);", gain)),
+                prism_faces(), fine_res, distance=0.85, motion=turn([0, 1, 0], 20 * 2 * np.pi / 0.05, -2 * np.pi))
+        s.layer('dial_inner' + tag, frag(TV_COMMON, dial % (sy, "col += vec3(0.70, 0.75, 0.95) * 0.16 * tvDial(p, r, 0.5, w, 24.0, 0.0) * tvFade(up);", gain)),
+                prism_faces(), fine_res, distance=0.84, motion=turn([0, 1, 0], 20 * 2 * np.pi / 0.2, 2 * np.pi))
+        # the trapped dial and its hand: three ticks forward then back, one per second (aMid = -mod(floor t, 4) * 30 deg)
+        s.layer('dial_trapped' + tag, frag(TV_COMMON, dial % (sy, """col += vec3(0.95, 0.80, 0.45) * 0.30 * tvDial(p, r, 1.1, w, 12.0, 0.0) * tvFade(up);
         float pr = clamp(dot(p, vec2(0.0, 1.0)), 0.0, 0.95);
-        col += vec3(0.95, 0.82, 0.50) * 0.35 * exp(-length(p - pr * vec2(0.0, 1.0)) / (w * 0.8)) * tvFade(d);"""),
-            prism_faces(), fine_res, distance=0.83, motion=turn([0, 1, 0], 80, 2 * np.pi / 3, steps=4))
-    # the ripple from the zenith, once a second with the trapped dial's tick: 20 server frames (frame = T mod 20)
-    ripple = """
-    vec3 col = vec3(0.0);
-    if (d.y > 0.02) {
-        vec2 p = d.xz / d.y; float r = length(p);
-        float tk = fract(GameTime * 1200.0);
-        col += vec3(0.75, 0.80, 0.95) * 0.12 * exp(-abs(r - tk * 3.0) * 12.0) * (1.0 - tk) * (1.0 - tk) * tvFade(d);
-    }
-    return addOverCut(col, BRIGHT, tvBase(d), 0.004);"""
-    s.layer('ripple', frag(TV_COMMON, ripple), prism_faces(), low, distance=0.75,
-            frames={'count': 20, 'period': 20, 'dt': 1 / 24000.0})
+        col += vec3(0.95, 0.82, 0.50) * 0.35 * exp(-length(p - pr * vec2(0.0, 1.0)) / (w * 0.8)) * tvFade(up);""", gain)),
+                prism_faces(), fine_res, distance=0.83, motion=turn([0, 1, 0], 80, 2 * np.pi / 3, steps=4))
+        # the ripple from the zenith, once a second with the trapped dial's tick: 20 server frames (frame = T mod 20)
+        s.layer('ripple' + tag, frag(TV_COMMON, dial % (sy, """float tk = fract(GameTime * 1200.0);
+        col += vec3(0.75, 0.80, 0.95) * 0.12 * exp(-abs(r - tk * 3.0) * 12.0) * (1.0 - tk) * (1.0 - tk) * tvFade(up);""", gain)),
+                prism_faces(), low, distance=0.75, frames={'count': 20, 'period': 20, 'dt': 1 / 24000.0})
     s.write()
 
 # ------------------------------------------------------------------------------------------------- the black hole
