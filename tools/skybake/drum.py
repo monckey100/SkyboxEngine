@@ -4,10 +4,10 @@ import sim
 from prism import solve, quat
 from disp import light
 
-def drum(N):
+def drum(N, turn=0.0):
     """N walls; floor and ceiling tiled with rhombi (a regular 2n-gon splits into n(n-1)/2), so every corner stays
     on or inside the circle (vanilla fog is computed per vertex)."""
-    V = [np.array([np.sin(2 * np.pi * i / N), 0, np.cos(2 * np.pi * i / N)]) for i in range(N)]
+    V = [np.array([np.sin(2 * np.pi * (i + turn) / N), 0, np.cos(2 * np.pi * (i + turn) / N)]) for i in range(N)]
     up = np.array([0, 1.0, 0]); fs = []
     for i in range(N):
         c0, c1 = V[i], V[(i + 1) % N]; mid = (c0 + c1) / 2

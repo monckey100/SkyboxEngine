@@ -37,6 +37,8 @@ import java.util.Map;
 public final class BakedSky {
 
     private static final int FULL_BRIGHT = 255;
+    /** how far the nearest see-through layer of a 12-sided sky is, straight ahead of a wall */
+    private static final double SKY_FRONT = 0.9545;
 
     private static final class ItemState {
         final SkyFile.Item def;
@@ -44,6 +46,8 @@ public final class BakedSky {
         String model;
         int tint = 0xFFFFFF;
         boolean shown = true;
+        boolean panelOff;    // the other model of the panel is the one in use
+        double[] panel;      // last panel placement
 
         ItemState(SkyFile.Item def) {
             this.def = def;
@@ -81,6 +85,7 @@ public final class BakedSky {
     private final SkyScript script;
     private final SkyFrame frame = new SkyFrame(this);
     private final int updateTicks;
+    private final int[] colors;  // the palette as last sent
 
     private double d;            // blocks per unit of the file
     private int tickCounter;
@@ -94,6 +99,7 @@ public final class BakedSky {
         this.updateTicks = Math.max(1, SkyboxEngine.getConfigInstance().getUpdateTicks());
         this.script = file.scriptId == null ? null : SkyScripts.create(file.scriptId);
         frame.params = file.scriptParams;
+        this.colors = file.palette == null ? null : new int[file.palette.colors().length];
         for (SkyFile.Layer l : file.layers) {
             LayerState ls = new LayerState(l);
             for (SkyFile.Item it : l.items()) {
@@ -129,6 +135,8 @@ public final class BakedSky {
         long t = clock();
         fillFrame(t);
         jump = true;
+        updateWindows(t);
+        updatePalette(t);
         // Meta first, no viewers yet: the first packets already carry the right picture.
         for (LayerState l : layers) {
             for (ItemState it : l.items) {
@@ -204,6 +212,8 @@ public final class BakedSky {
             long delta = Math.floorMod(t - lastT + 12000L, 24000L) - 12000L;
             jump = resize || Math.abs(delta) > 2L * updateTicks;
             fillFrame(t);
+            updateWindows(t);
+            updatePalette(t);
             for (LayerState l : layers) {
                 updateMotion(l, t, jump, true);
             }
@@ -239,6 +249,60 @@ public final class BakedSky {
     private void runScript() {
         if (script != null) {
             script.tick(frame);
+        }
+    }
+
+    /** Layers with a window show only while the clock is inside it (from > to wraps past 24000). */
+    private void updateWindows(long t) {
+        for (LayerState l : layers) {
+            int[] w = l.def.window();
+            if (w != null) {
+                setVisible(l.def.id(), w[0] <= w[1] ? t >= w[0] && t < w[1] : t >= w[0] || t < w[1]);
+            }
+        }
+    }
+
+    /** A colour is sent again once it is 2 of 255 off, so a slow day costs a packet every few seconds. */
+    private void updatePalette(long t) {
+        if (colors == null) {
+            return;
+        }
+        boolean[] changed = new boolean[colors.length];
+        boolean any = false;
+        int[] now = new int[colors.length];
+        for (int i = 0; i < now.length; i++) {
+            now[i] = file.palette.at(i, t);
+        }
+        for (SkyFile.Pulse p : file.palette.pulses()) {
+            double k = 1 + p.amount() * (Math.cos(2 * Math.PI * (t / p.period() + p.phase())) - 1) / 2;
+            int c = now[p.color()];
+            now[p.color()] = (int) ((c >> 16 & 255) * k) << 16 | (int) ((c >> 8 & 255) * k) << 8 | (int) ((c & 255) * k);
+        }
+        for (int i = 0; i < now.length; i++) {
+            int a = now[i], b = colors[i];
+            int off = Math.max(Math.abs((a >> 16 & 255) - (b >> 16 & 255)),
+                    Math.max(Math.abs((a >> 8 & 255) - (b >> 8 & 255)), Math.abs((a & 255) - (b & 255))));
+            if (off >= 2 || !spawned) {
+                colors[i] = a;
+                changed[i] = true;
+                any = true;
+            }
+        }
+        if (!any || !spawned) {
+            return;
+        }
+        for (LayerState l : layers) {
+            for (ItemState it : l.items) {
+                if (it.def.tints() == null || !it.shown || it.panelOff) {
+                    continue;
+                }
+                for (int c : it.def.tints()) {
+                    if (changed[c]) {
+                        sendItem(it);
+                        break;
+                    }
+                }
+            }
         }
     }
 
@@ -324,8 +388,9 @@ public final class BakedSky {
     }
 
     private void setItemStack(ItemDisplayMeta meta, ItemState it) {
-        ItemStack stack = new ItemStack(it.shown ? Material.LEATHER_HORSE_ARMOR : Material.AIR);
-        if (it.shown && it.model != null) {
+        boolean shown = it.shown && !it.panelOff;
+        ItemStack stack = new ItemStack(shown ? Material.LEATHER_HORSE_ARMOR : Material.AIR);
+        if (shown && it.model != null) {
             ItemMeta im = stack.getItemMeta();
             NamespacedKey key = NamespacedKey.fromString(it.model);
             if (key != null) {
@@ -334,6 +399,14 @@ public final class BakedSky {
             if (it.def.tint()) {
                 var cmd = im.getCustomModelDataComponent();
                 cmd.setColors(List.of(Color.fromRGB(it.tint)));
+                im.setCustomModelDataComponent(cmd);
+            } else if (it.def.tints() != null) {
+                var cmd = im.getCustomModelDataComponent();
+                List<Color> list = new ArrayList<>();
+                for (int c : it.def.tints()) {
+                    list.add(Color.fromRGB(colors[c]));
+                }
+                cmd.setColors(list);
                 im.setCustomModelDataComponent(cmd);
             }
             stack.setItemMeta(im);
@@ -415,6 +488,81 @@ public final class BakedSky {
         for (LineState ln : l.lines) {
             if (!visible) {
                 hide(ln);
+            }
+        }
+    }
+
+    /**
+     * Places the panel's picture square to the view direction. Vanilla lights an item by its model's UP direction, so
+     * the display is sheared until that still points up (only solvable below the zenith, hence the second, flat model).
+     * In the vertical plane through the direction the transformation is a 2x2 matrix m over (y, z); its rotation-
+     * scale-rotation form is what a display takes.
+     * A panel that sinks leans toward the eye near the horizon, in the plane that cuts the sky's walls exactly at eye
+     * level: what is below the horizon then lies behind the sea instead of in front of it.
+     */
+    void setPanel(String layerId, double azimuth, double elevation, double size, boolean sinks) {
+        LayerState l = byId.get(layerId);
+        if (l == null || !l.visible) {
+            return;
+        }
+        double lean = elevation, r0 = l.def.distance(), stretch = 1;
+        if (sinks && elevation < 0.6) {
+            double w = Math.max(0, (elevation - 0.2) / 0.4);
+            w = w * w * (3 - 2 * w);
+            double tilt = Math.toRadians(30);
+            lean = tilt * (1 - w) + Math.max(elevation, tilt * (1 - w)) * w;
+            r0 = (1 - w) * SKY_FRONT / (Math.cos(elevation) + Math.tan(tilt) * Math.sin(elevation)) + w * r0;
+            stretch = 1 / Math.cos(lean - elevation);
+        }
+        boolean top = lean > Math.toRadians(75);
+        double h = 2 * Math.tan(size / 2) * r0, ce = Math.cos(lean) * stretch, se = Math.sin(lean) * stretch;
+        double a, b, c, e;      // m = [a b; c e]
+        if (top) {
+            a = se * h;
+            b = ce * h;
+            c = ce * h;
+            e = -se * h;
+        } else {
+            double st = Math.sin(Math.toRadians(22.5)), ct = Math.cos(Math.toRadians(22.5));
+            e = 0.3 * h;
+            a = ce * h / st;
+            b = 0;
+            c = -(se * h + e * ct) / st;
+        }
+        double p = (a + e) / 2, q = (a - e) / 2, r = (c + b) / 2, s = (c - b) / 2;
+        double big = Math.hypot(p, s), small = Math.hypot(q, r), a1 = Math.atan2(r, q), a2 = Math.atan2(s, p);
+        Quaternionf left = new Quaternionf().rotateY((float) azimuth).rotateX((float) ((a2 + a1) / 2));
+        Quaternionf right = new Quaternionf().rotateX((float) ((a2 - a1) / 2));
+        float k = (float) d;
+        double[] now = {azimuth, elevation, size, k};
+        for (int i = 0; i < l.items.size(); i++) {
+            ItemState it = l.items.get(i);
+            boolean off = top != (i == 1);
+            if (it.panelOff != off) {
+                it.panelOff = off;
+                if (spawned) {
+                    sendItem(it);
+                } else {
+                    setItemStack((ItemDisplayMeta) it.entity.getEntityMeta(), it);
+                }
+            }
+            if (off || java.util.Arrays.equals(now, it.panel)) {
+                continue;
+            }
+            it.panel = now;
+            ItemDisplayMeta meta = (ItemDisplayMeta) it.entity.getEntityMeta();
+            if (spawned) {
+                meta.setNotifyAboutChanges(false);
+            }
+            meta.setInterpolationDelay(0);
+            meta.setTransformationInterpolationDuration(0);
+            meta.setLeftRotation(new Quaternion4f(left.x, left.y, left.z, left.w));
+            meta.setScale(new Vector3f((float) (h * k), (float) ((big + small) * k), (float) ((big - small) * k)));
+            meta.setRightRotation(new Quaternion4f(right.x, right.y, right.z, right.w));
+            meta.setTranslation(new Vector3f((float) (Math.sin(azimuth) * Math.cos(elevation) * r0 * k),
+                    (float) (Math.sin(elevation) * r0 * k), (float) (Math.cos(azimuth) * Math.cos(elevation) * r0 * k)));
+            if (spawned) {
+                meta.setNotifyAboutChanges(true);
             }
         }
     }

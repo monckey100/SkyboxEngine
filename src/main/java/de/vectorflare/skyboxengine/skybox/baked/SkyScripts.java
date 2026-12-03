@@ -1,6 +1,7 @@
 package de.vectorflare.skyboxengine.skybox.baked;
 
 import de.vectorflare.skyboxengine.skybox.baked.scripts.FourthScript;
+import de.vectorflare.skyboxengine.skybox.baked.scripts.OceanScript;
 
 import java.util.Map;
 import java.util.function.Supplier;
@@ -9,7 +10,8 @@ import java.util.function.Supplier;
 public final class SkyScripts {
 
     private static final Map<String, Supplier<SkyScript>> REGISTRY = Map.of(
-            "fourth", FourthScript::new
+            "fourth", FourthScript::new,
+            "ocean", OceanScript::new
     );
 
     private SkyScripts() {

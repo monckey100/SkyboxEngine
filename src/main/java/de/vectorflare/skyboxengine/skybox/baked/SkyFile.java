@@ -26,10 +26,40 @@ public final class SkyFile {
     }
 
     public record Item(String model, String frames, float[] left, float[] scale, float[] right, float[] translation,
-                       boolean tint) {
+                       boolean tint, int[] tints) {
     }
 
-    public record Layer(String id, double distance, List<Item> items, int lines, Motion motion) {
+    /**
+     * Colours that follow the world clock: row i of colors holds colour i at every key tick, linear in between,
+     * wrapping at 24000. Items list the colours their model's tint indices use.
+     */
+    public record Palette(int[] keys, int[][] colors, List<Pulse> pulses) {
+
+        int at(int i, double t) {
+            int n = keys.length;
+            int hi = 0;
+            while (hi < n && keys[hi] <= t) {
+                hi++;
+            }
+            int lo = (hi + n - 1) % n;
+            hi %= n;
+            double span = Math.floorMod(keys[hi] - keys[lo], 24000);
+            double f = span == 0 ? 0 : (t - keys[lo] + (t < keys[lo] ? 24000 : 0)) / span;
+            int a = colors[i][lo], b = colors[i][hi];
+            return mix(a >> 16, b >> 16, f) << 16 | mix(a >> 8, b >> 8, f) << 8 | mix(a, b, f);
+        }
+
+        private static int mix(int a, int b, double f) {
+            return (int) Math.round((a & 255) * (1 - f) + (b & 255) * f);
+        }
+    }
+
+    /** colour i is scaled by 1 + amount * (cos(2pi (t / period + phase)) - 1) / 2 */
+    public record Pulse(int color, double amount, double period, double phase) {
+    }
+
+    public record Layer(String id, double distance, List<Item> items, int lines, Motion motion,
+                        int[] window) {
     }
 
     public final String name;
@@ -37,13 +67,17 @@ public final class SkyFile {
     public final String scriptId;
     public final Map<String, Object> scriptParams;
     public final List<Layer> layers;
+    /** null when the sky has no clock-driven colours */
+    public final Palette palette;
 
-    private SkyFile(String name, double size, String scriptId, Map<String, Object> scriptParams, List<Layer> layers) {
+    private SkyFile(String name, double size, String scriptId, Map<String, Object> scriptParams, List<Layer> layers,
+                    Palette palette) {
         this.name = name;
         this.size = size;
         this.scriptId = scriptId;
         this.scriptParams = scriptParams;
         this.layers = layers;
+        this.palette = palette;
     }
 
     /** @throws IllegalArgumentException on a missing or malformed key (the caller logs it and draws nothing) */
@@ -71,7 +105,30 @@ public final class SkyFile {
         if (layers.isEmpty()) {
             throw new IllegalArgumentException("no layers");
         }
-        return new SkyFile(name, size, scriptId, Collections.unmodifiableMap(params), List.copyOf(layers));
+        return new SkyFile(name, size, scriptId, Collections.unmodifiableMap(params), List.copyOf(layers),
+                parsePalette(yaml.getConfigurationSection("palette")));
+    }
+
+    private static Palette parsePalette(ConfigurationSection s) {
+        if (s == null) {
+            return null;
+        }
+        int[] keys = ints(s.getList("keys"));
+        List<String> rows = s.getStringList("colors");
+        int[][] colors = new int[rows.size()][keys.length];
+        for (int i = 0; i < colors.length; i++) {
+            if (rows.get(i).length() != keys.length * 6) {
+                throw new IllegalArgumentException("palette colour " + i + ": expected " + keys.length + " values");
+            }
+            for (int k = 0; k < keys.length; k++) {
+                colors[i][k] = Integer.parseInt(rows.get(i), k * 6, k * 6 + 6, 16);
+            }
+        }
+        List<Pulse> pulses = new ArrayList<>();
+        for (Map<?, ?> p : s.getMapList("pulses")) {
+            pulses.add(new Pulse((int) num(p.get("color")), num(p.get("amount")), num(p.get("period")), num(p.get("phase"))));
+        }
+        return new Palette(keys, colors, List.copyOf(pulses));
     }
 
     private static Layer parseLayer(Map<?, ?> m) {
@@ -87,7 +144,8 @@ public final class SkyFile {
                         im.containsKey("frames") ? String.valueOf(im.get("frames")) : null,
                         floats(im.get("left"), 4), floats(im.get("scale"), 3), floats(im.get("right"), 4),
                         floats(im.get("translation"), 3),
-                        Boolean.parseBoolean(String.valueOf(im.get("tint")))));
+                        Boolean.parseBoolean(String.valueOf(im.get("tint"))),
+                        im.get("tints") instanceof List<?> tl ? ints(tl) : null));
             }
         }
         int lines = m.containsKey("lines") ? (int) num(m.get("lines")) : 0;
@@ -115,11 +173,16 @@ public final class SkyFile {
             }
             motion = new Motion(kind, clock, axis, count, phase);
         }
-        return new Layer(id, distance, List.copyOf(items), lines, motion);
+        return new Layer(id, distance, List.copyOf(items), lines, motion,
+                m.get("window") instanceof List<?> w ? ints(w) : null);
     }
 
     private static double num(Object o) {
         return ((Number) o).doubleValue();
+    }
+
+    private static int[] ints(List<?> l) {
+        return l.stream().mapToInt(o -> (int) num(o)).toArray();
     }
 
     private static float[] floats(Object o, int n) {

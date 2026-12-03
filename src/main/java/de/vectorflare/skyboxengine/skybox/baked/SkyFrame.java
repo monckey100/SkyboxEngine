@@ -40,6 +40,14 @@ public final class SkyFrame {
         sky.setTint(layerId, rgb);
     }
 
+    /**
+     * A square picture facing the eye in a direction, size in radians of view, always at full brightness. The layer
+     * holds two items with the same picture: the tilted model (sides) and the flat one (within 15 degrees of overhead).
+     */
+    public void panel(String layerId, double azimuth, double elevation, double size, boolean sinks) {
+        sky.setPanel(layerId, azimuth, elevation, size, sinks);
+    }
+
     public void visible(String layerId, boolean visible) {
         sky.setVisible(layerId, visible);
     }

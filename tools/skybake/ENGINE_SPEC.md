@@ -120,3 +120,12 @@ halo line: width 2/90 rad, colour same, alpha round(255 * 0.14 * (far ? 1.3 : 0.
   visible; root + passengers; script registry with `fourth`.
 - A short comment per class saying WHY.
 - Commit (explicit paths) + push. Do not deploy, do not touch anything outside the repo.
+
+## Stacked skies with a palette (ocean, 2026-12-03)
+- `palette: {keys: [ticks], colors: ["rrggbb" per key, concatenated, one row per colour], pulses: [...]}`: colours follow
+  world time, linear between keys. An item's `tints: [row, ...]` lists the rows its model's tint indices use.
+- `window: [from, to]` on a layer: shown only while world time is inside.
+- One display can hold many tinted quads (ocean.py `item`): each quad is the face shrunk around the eye, so it lies just
+  in front of the one before. Never crop them: the game sorts quads by centre distance.
+- `SkyFrame.panel(layer, azimuth, elevation, size, sinks)`: sun/moon pictures (two items: tilted + flat model).
+- `stacksim.py` compares such a sky with its shader using the real model files.
