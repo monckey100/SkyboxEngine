@@ -425,7 +425,8 @@ public final class BakedSky {
 
     private void setItemStack(ItemDisplayMeta meta, ItemState it) {
         boolean shown = it.shown && !it.panelOff;
-        ItemStack stack = new ItemStack(shown ? Material.LEATHER_HORSE_ARMOR : Material.AIR);
+        // a block item: 1.21.11 draws solid pictures in its solid pass only for those (DepartedPacks build.solid_items)
+        ItemStack stack = new ItemStack(shown ? Material.STONE : Material.AIR);
         if (shown && it.model != null) {
             ItemMeta im = stack.getItemMeta();
             NamespacedKey key = NamespacedKey.fromString(it.model);

@@ -110,6 +110,7 @@ def cloud(x, y, z, az, el, c):
     a = np.clip((np.concatenate(rows) - .15) / .7, 0, 1) * np.tile(dark, (CF, 1)); a = veil(np.round(a * 31) / 31)
     h, w = x.shape; return img(a), {"frametime": CT, "interpolate": True, "width": w, "height": h}
 
+TAILS = 8
 def panels():
     n = 640; g = (np.arange(n) + .5) / n * 2 - 1; X, Y = np.meshgrid(g, -g); T = np.tan(np.radians(22)); r = 2 * np.sin(np.arctan(np.hypot(X, Y) * T) / 2); out = {}
     edge = 1 - sm(.30, .37, r)
@@ -132,6 +133,13 @@ def panels():
     g = (np.arange(256) + .5) / 128 - 1; X, Y = np.meshgrid(g, -g); r = 2 * np.sin(np.arctan(np.hypot(X, Y) * np.tan(.16)) / 2)      # the comet's round head
     v = (np.exp(-r * 260) + .25 * np.exp(-r * 30)) * (1 - sm(.11, .158, r)); v = v[..., None] * np.array([.75, .9, 1]); a = np.ceil(np.maximum(v.max(-1), .102) * 255) / 255
     pan('comethead', [(texture(img(np.where(v.max(-1) > .6 / 255, a, 0), np.clip((v + np.array([.039, .063, .115]) * a[..., None]) / a[..., None], 0, 1)), None, 'comethead'), 'comet', 0, 1)])
+    # the tail: round glows in a row (no text lines: 1.21.11 draws those before the sky). WeatherScript.TAIL places them.
+    g = (np.arange(128) + .5) / 64 - 1; X, Y = np.meshgrid(g, -g); r = 2 * np.sin(np.arctan(np.hypot(X, Y) * np.tan(.12)) / 2); Ln = .58; S = .045
+    for k in range(TAILS):
+        t = .2 + .75 * k / (TAILS - 1); glow = lambda q: np.exp(-260 * q) + .25 * np.exp(-30 * q)
+        b = (glow(Ln * Ln * t * (1 - t) / 2) - glow(Ln * (1 - t))) * (.2 + .8 * t) * float(sm(0, .6, np.array(t)))
+        v = max(b, .004) / (np.sqrt(2 * np.pi) * S / (Ln * .75 / (TAILS - 1))) * np.exp(-(r / S) ** 2 / 2) * (1 - sm(.09, .118, r)); v = v[..., None] * np.array([.75, .9, 1]); a = .102
+        pan('comettail%d' % k, [(texture(img(np.where(v.max(-1) > .6 / 255, a, 0), np.clip(v / a + np.array([.039, .063, .115]), 0, 1)), None, 'comettail'), 'comet', 0, 1)])
     return out
 
 def main():
@@ -156,11 +164,11 @@ def main():
     add('crown', faceset('crown', ['crown'], crown, (128, 96, 96), 0, wl, True), .70, motion=turn(640 / 3, -1)); add('crowntop', faceset('crowntop', ['crown'], crown, (128, 1, 1), 0, ce), .55, motion=turn(640 / 3, -1))
     add('shimmer', faceset('shimmer', ['shimmer'], shimmer, (64, 64, 128), 0, wl), .94, motion=turn(800 / 3, 1))
     for k, d in (('sun', .80), ('corona', .79), ('cover', .76), ('comethead', .88)): add(k, P[k], d)
-    add('meteors', None, .93, lines=18); add('comet', None, .92, lines=120)
-    for k in ('meteors', 'comet'): del L[k]['items']
+    for k in range(TAILS): add('comettail%d' % k, P['comettail%d' % k], .92 - .004 * k)
+    add('meteors', None, .93, lines=18); del L['meteors']['items']
     face = [round(float(v), 4) for f in FACES for v in np.radians([np.degrees(dirs(f['P0'], f['P1'], f['P2'], 1, 1)[0][0, 0]), 18. if f['name'][:4] == 'wall' else dirs(f['P0'], f['P1'], f['P2'], 1, 1)[1][0, 0]])]
     for l in L.values(): stack.resolved(l.get('items') or [], CU + 26)
-    SK = {'magika_aurora': (0, 'stars rays1 rays1top rays2 crown crowntop'), 'magika_starfall': (1, 'many meteors comet comethead'), 'magika_eclipse': (2, 'stars sun corona cover'), 'sea_squall': (3, 'stars clouds sun'),
+    SK = {'magika_aurora': (0, 'stars rays1 rays1top rays2 crown crowntop'), 'magika_starfall': (1, 'many meteors ' + ' '.join('comettail%d' % k for k in range(TAILS)) + ' comethead'), 'magika_eclipse': (2, 'stars sun corona cover'), 'sea_squall': (3, 'stars clouds sun'),
           'sea_doldrums': (4, 'stars sun'), 'sea_tide': (5, 'twinkle moon shimmer sun'), 'sea_kraken': (6, 'stars clouds sun')}
     for s, (mode, ls) in SK.items():
         ls = ['base'] + ls.split()

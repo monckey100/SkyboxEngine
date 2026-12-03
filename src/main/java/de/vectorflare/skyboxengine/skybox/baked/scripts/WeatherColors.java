@@ -243,6 +243,10 @@ public final class WeatherColors {
         return rgb(add(behind, r, g, b, k));
     }
 
+    static int over(double[] behind, double r, double g, double b, double alpha) {
+        return rgb(mix(behind, c(r, g, b), clamp(alpha)));
+    }
+
     private static int rgb(double[] v) {
         return (int) Math.round(clamp(v[0]) * 255) << 16 | (int) Math.round(clamp(v[1]) * 255) << 8 | (int) Math.round(clamp(v[2]) * 255);
     }

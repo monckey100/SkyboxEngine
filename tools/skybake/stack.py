@@ -23,6 +23,11 @@ def img(a, rgb=None):
     o[o[..., 3] == 0] = 0 if False else [255, 255, 255, 0]
     return Image.fromarray(o, 'RGBA')
 TEX = {}
+UV = {}                                         # part of the picture a quad shows, when not all of it
+def padded(im):
+    """1.21.11 draws solid pictures from the block atlas, which loses its mipmaps unless every size is a multiple of 16"""
+    w, h = im.size; W, H = -(-w // 16) * 16, -(-h // 16) * 16; o = Image.new('RGBA', (W, H), (255, 255, 255, 0)); o.paste(im, (0, 0))
+    t = texture(o, None, 'g%dx%d' % (w, h)); UV[t] = [0, 0, 16 * w / W, 16 * h / H]; return t
 def texture(im, mc=None, label='t'):
     key = hashlib.md5(im.tobytes() + repr((im.size, mc)).encode()).hexdigest()[:12]
     if key not in TEX:
@@ -47,7 +52,7 @@ def item(it, name, quads, flat=0):
         k = 't%d' % len(tex) if t not in tex else tex[t]; tex.setdefault(t, k); k = tex[t]
         if col not in order: order.append(col)
         el = {"from": [round(float(x), 5) for x in a], "to": [round(float(x), 5) for x in b],
-              "faces": {"up": {"uv": [0, 0, 16, 16], "texture": '#' + k, "tintindex": order.index(col)}}}
+              "faces": {"up": {"uv": UV.get(t, [0, 0, 16, 16]), "texture": '#' + k, "tintindex": order.index(col)}}}
         if tilt: el["rotation"] = {"angle": 22.5, "axis": "x", "origin": [8, 8, 8]}
         els.append(el)
     tx = {k: t for t, k in tex.items()}; tx['particle'] = quads[0][0]
@@ -94,7 +99,7 @@ def grid(it, us, vs, res, weights, name, part=(0, 1)):
             # cut-out ones in front shows a neighbour's colour
             if i % 2 == 0 and j % 2 == 0: solid.append((white, c, *at)); continue
             o = np.full(m.shape + (4,), 255, np.uint8); o[..., 3] = np.where(m, 255, 0)
-            q.append((texture(Image.fromarray(o, 'RGBA'), None, 'g'), c, *at))
+            q.append((padded(Image.fromarray(o, 'RGBA')), c, *at))
     return item(it, name, solid + q, flat=len(solid))
 def resolved(items, own):
     for i in items: i['tints'] = [t if t >= 0 else own - 1 - t for t in i['tints']]

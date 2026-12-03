@@ -11,10 +11,8 @@ public final class WeatherScript implements SkyScript {
 
     private static final int METEORS = 6, PARTS = 3;
     private static final double HALO = Math.toRadians(44), DISC = Math.toRadians(8);
-    /** the comet's glow: nested strips (half widths in radians), widest first, in pieces that get short toward the head */
-    private static final double[] COMET = {0.110, 0.086, 0.066, 0.050, 0.037, 0.026, 0.017, 0.010, 0.005, 0.002};
-    private static final double[] COMET_CUTS = {0.04, 0.12, 0.2, 0.28, 0.37, 0.46, 0.55, 0.64, 0.73, 0.82, 0.9, 0.96, 1};
-    private static final int COMET_PIECES = 12;
+    /** the comet's tail: round glows in a row (the bake tool's TAILS), from the thin end to the head */
+    private static final int TAIL = 8;
 
     private double[][] faces;
 
@@ -80,8 +78,10 @@ public final class WeatherScript implements SkyScript {
             for (int part = 0; part < PARTS; part++) {          // brighter toward the head
                 double s0 = tail + (p - tail) * part / PARTS, s1 = tail + (p - tail) * (part + 1) / PARTS;
                 double alpha = (0.3 + 0.7 * (part + 0.7) / PARTS) * (1 - p);
+                // solid, the sky behind mixed in: 1.21.11 draws lines before the sky
+                Vector3d at = new Vector3d(from).fma((s0 + s1) / 2 * 0.45, go).normalize();
                 f.line("meteors", k * PARTS + part, new Vector3d(from).fma(s0 * 0.45, go).normalize(),
-                        new Vector3d(from).fma(s1 * 0.45, go).normalize(), 0.0035, argb(alpha, 0xE6F2FF));
+                        new Vector3d(from).fma(s1 * 0.45, go).normalize(), 0.0035, 0xFF000000 | WeatherColors.over(w.sky(at.x, at.y, at.z, 0), 0.90, 0.95, 1, alpha));
             }
         }
     }
@@ -91,40 +91,11 @@ public final class WeatherScript implements SkyScript {
         f.visible("comethead", pass > 0.1);
         Vector3d head = head(w.f);
         f.panel("comethead", Math.atan2(head.x, head.z), Math.asin(head.y), 0.32, false);
-        double[] under = new double[COMET_PIECES];
-        for (int g = 0; g < COMET.length; g++) {
-            double near = 1 - g * 0.004;          // each strip a little in front of the wider one
-            for (int n = 0; n < COMET_PIECES; n++) {
-                int id = g * COMET_PIECES + n;
-                double t0 = COMET_CUTS[n], t1 = COMET_CUTS[n + 1], t = (t0 + t1) / 2;
-                double want = cometGlow(w.f, t, COMET[g] * 0.8) * (0.2 + 0.8 * t) * pass
-                        * WeatherColors.smooth(0, 0.6, t) * (COMET[g] < 0.02 ? 1 : 1 - WeatherColors.smooth(0.6, 1, t)), v = want - under[n];
-                if (v < 0.003) {
-                    f.hideLine("comet", id);
-                    continue;
-                }
-                under[n] = want;
-                // the client drops alpha under 0.1: a faint layer is the sky's own colour plus the light, at 0.1
-                double alpha = Math.max(v, 0.102);
-                Vector3d at = along(w.f, t);
-                f.line("comet", id, along(w.f, t0).mul(near), along(w.f, t1).mul(near), 2 * COMET[g], argb(alpha, WeatherColors.plus(w.sky(at.x, at.y, at.z, 0), 0.75, 0.90, 1, v / alpha)));
-            }
+        for (int k = 0; k < TAIL; k++) {
+            Vector3d at = along(w.f, 0.2 + 0.75 * k / (TAIL - 1));
+            f.visible("comettail" + k, pass > 0.1);
+            f.panel("comettail" + k, Math.atan2(at.x, at.z), Math.asin(at.y), 0.24, false);
         }
-    }
-
-    /** The shader measures to the straight chord from tail to head, which runs inside the sphere: bright ends, faint middle. */
-    private static double cometGlow(double f, double t, double beside) {
-        double length = cometLength(f), dip = length * length * t * (1 - t) / 2, r = Math.hypot(beside, dip);
-        double head = Math.hypot(beside, length * (1 - t));          // the head's round glow is a picture
-        return glow(r) - glow(head);
-    }
-
-    private static double glow(double r) {
-        return Math.exp(-260 * r) + 0.25 * Math.exp(-30 * r);
-    }
-
-    private static double cometLength(double f) {
-        return tail(f).distance(head(f));
     }
 
     private static Vector3d tail(double f) {
@@ -137,9 +108,5 @@ public final class WeatherScript implements SkyScript {
 
     private static Vector3d along(double f, double t) {
         return tail(f).lerp(head(f), t).normalize();
-    }
-
-    private static int argb(double alpha, int rgb) {
-        return (int) Math.round(WeatherColors.clamp(alpha) * 255) << 24 | rgb;
     }
 }

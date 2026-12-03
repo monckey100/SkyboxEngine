@@ -103,8 +103,7 @@ public final class FourthScript implements SkyScript {
 
     /**
      * One glowing stretch from a towards b over [0, len] at its mean glow g (per channel, already times the colour).
-     * A text background shows base*(1-alpha) + colour*alpha and drops alpha < 0.1, so faint glow is drawn with
-     * alpha >= 0.1 and the sky colour under it folded in: colour = (g + base*alpha) / alpha.
+     * Drawn solid, with the sky's colour already added: 1.21.11 draws text backgrounds before the sky behind them.
      */
     private void stretch(SkyFrame f, int index, Vector3d a, Vector3d b, double len, double width, double[] col, double k, int slice) {
         if (len <= 1e-4) { f.hideLine(LAYER, index); return; }
@@ -112,20 +111,17 @@ public final class FourthScript implements SkyScript {
         for (int i = 0; i < 8; i++) {
             double d = dip(a, b, len * (i + 0.5) / 8);
             // a flat halo quad carries the mean of exp(-90 x) across its width (0.63 of the peak)
-            mean += width > 0.01 ? 0.63 * 0.14 * Math.exp(-90 * d) : Math.exp(-600 * d);
+            mean += width > 0.01 ? 0.63 * 0.14 * Math.exp(-90 * d) : Math.exp(-600 * d) + 0.14 * Math.exp(-90 * d);   // the core hides its halo
         }
         mean = mean / 8 * k;
         Vector3d end = new Vector3d(a).lerp(b, len).normalize();
         Vector3d mid = new Vector3d(a).add(end).normalize();
         double[] base = gradient(slice, mid.y);
         double[] g = {col[0] * mean, col[1] * mean, col[2] * mean};
-        double alpha = 0.1;
-        for (int c = 0; c < 3; c++) alpha = Math.max(alpha, g[c] / Math.max(1e-3, 1 - base[c]));
-        alpha = Math.min(1, alpha);
         if (Math.max(g[0], Math.max(g[1], g[2])) < 0.004) { f.hideLine(LAYER, index); return; }
-        int argb = (int) Math.round(alpha * 255) << 24;
+        int argb = 0xFF000000;
         for (int c = 0; c < 3; c++) {
-            int v = (int) Math.round(Math.min(1, (g[c] + base[c] * alpha) / alpha) * 255);
+            int v = (int) Math.round(Math.min(1, g[c] + base[c]) * 255);
             argb |= v << (16 - 8 * c);
         }
         if (width > 0.01) f.line(LAYER, index, new Vector3d(a).mul(HALO_PUSH), end.mul(HALO_PUSH), width, argb);

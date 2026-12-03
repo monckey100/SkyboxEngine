@@ -19,6 +19,7 @@ def build(sid):
 uniform float GameTime; uniform vec2 ScreenSize; uniform vec4 BaseColorU; uniform int SKY;
 uniform vec3 P0; uniform vec3 E1; uniform vec3 E2; uniform vec2 RES; uniform float SS;
 #define PI 3.14159265359
+#define SKYBOX_SHADERS 1
 #define SKYBOX_ENABLE_SDF_SCENE 0
 #define SKYBOX_ENABLE_WORMHOLE 1
 #define SKYBOX_ENABLE_DISTANT_WORMHOLE 1
