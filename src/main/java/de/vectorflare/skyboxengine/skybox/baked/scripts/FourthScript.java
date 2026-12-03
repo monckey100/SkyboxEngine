@@ -15,6 +15,9 @@ import org.joml.Vector3d;
  */
 public final class FourthScript implements SkyScript {
 
+    /** Ring strength per slice, fitted against the shader (it adds light, the game can only blend layers). */
+    private static final double[] RING_GAIN = {0.8, 0.85, 0.9, 0.9, 0.9};
+
     private static final double[][] GLOW = {{0.62, 0.36, 1.00}, {0.20, 0.92, 0.95}, {0.30, 0.55, 1.00}, {1.00, 0.35, 0.62}, {1.00, 0.78, 0.25}};
     private static final double[][] FAR = {{0.96, 0.90, 1.00}, {0.85, 1.00, 0.98}, {0.90, 0.95, 1.00}, {1.00, 0.92, 0.95}, {1.00, 0.98, 0.90}};
     private static final String LAYER = "tesseract";
@@ -57,7 +60,7 @@ public final class FourthScript implements SkyScript {
 
         double[] glow = GLOW[slice], far = FAR[slice];
         // the ring cores are one white texture set shared by all slices: colour them (sent only when it changes)
-        f.tint("rings", rgb(glow, 1.0));
+        f.tint("rings", rgb(glow, RING_GAIN[slice]));
         int e = 0;
         for (int k = 0; k < 16; k++) {
             for (int bit = 1; bit <= 8; bit <<= 1) {

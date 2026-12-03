@@ -4,6 +4,7 @@ import numpy as np
 import sky2
 from sky2 import Sky, frag, prism_faces, flat_panel
 
+from drum import drum, half
 WALL, CAP = (256, 512), 256
 def face_res(it): return WALL if it['name'].startswith('wall') else (CAP, CAP)
 def half_res(it): return (128, 256) if it['name'].startswith('wall') else (128, 128)
@@ -35,7 +36,7 @@ void main() {
     fragColor = c;
 }
 """ % body
-    s.layer('base', glsl, prism_faces(), face_res, t0=0.3, opaque=True, ss=3, sky=8)
+    s.layer('base', glsl, drum(12), half(face_res), t0=0.3, opaque=True, ss=3, sky=8)
     s.write()
 
 # --------------------------------------------------------------------------------------------- distant wormhole
@@ -59,7 +60,7 @@ vec3 baseAt(vec3 dir) {          // the sky without stars and swirl (the still b
 """
 def distantwormhole():
     s = Sky('distantwormhole')
-    s.layer('base', frag(DW_COMMON, "    return vec4(clamp(baseAt(d), 0.0, 1.0), 1.0);"), prism_faces(), half_res, opaque=True)   # smooth
+    s.layer('base', frag(DW_COMMON, "    return vec4(clamp(baseAt(d), 0.0, 1.0), 1.0);"), drum(12), half(half_res), opaque=True)   # smooth
     # stars: twinkle = 0.8 + 0.2 cos(2pi (GameTime*60 + pick*37)): one cycle per 400 ticks, each star its own phase.
     # Two phase groups (opposite phases), each a still star layer at full twinkle that the engine fades by tint (pulse) in its phase.
     G = 2
@@ -181,7 +182,7 @@ def fourth(sl=None):
     s = Sky('fourth')
     small = lambda it: (64, 128) if it['name'].startswith('wall') else (64, 64)
     bases = [s.layer('base_%d' % k, frag(fd_common(k), "    return vec4(clamp(gradAt(d), 0.0, 1.0), 1.0);"),
-                     prism_faces(), small, opaque=True) for k in range(5)]
+                     drum(12), half(small), opaque=True) for k in range(5)]
     stars = s.layer('stars', frag(fd_common(0), "    return addOver(starsAt(d), BRIGHT, vec3(0.0));"),
                     prism_faces(), face_res, distance=0.98, ss=1)   # hard star cells, no averaging
     # Slice-plane ring i at fdA = 0; precession about the vertical = the layer's turn (-fdA/4, restarting every 1000
@@ -192,7 +193,9 @@ def fourth(sl=None):
     vec3 n = normalize(vec3(cos(ph) * 0.35, 1.0, sin(ph) * 0.35));
     float dd = abs(dot(d, n) - (-0.30 + 0.15 * %d.0));
     return %s;"""
-    cores = [s.layer('ring_%d' % i, frag(fd_common(0), ring % (i, i, 'addOverCut(vec3(exp(-dd * 140.0) * 0.55), BRIGHT, vec3(0.0), 0.02)')),
+    # 0.78, not the shader's 0.55: blending over the glow and other rings loses what the shader adds; the script's
+    # per-slice ring gain brings each slice to the measured match.
+    cores = [s.layer('ring_%d' % i, frag(fd_common(0), ring % (i, i, 'addOverCut(vec3(exp(-dd * 140.0) * 0.78), BRIGHT, vec3(0.0), 0.02)')),
                      prism_faces(), fine_res, distance=0.85, tint=True) for i in range(5)]
     glows = {}
     for k in range(5):
@@ -223,7 +226,7 @@ def timevoid():
     s = Sky('timevoid')
     tiny = lambda it: (32, 64) if it['name'].startswith('wall') else (32, 32)
     low = lambda it: (64, 128) if it['name'].startswith('wall') else (64, 64)
-    s.layer('base', frag(TV_COMMON, "    return vec4(tvBase(d), 1.0);"), prism_faces(), tiny, opaque=True)
+    s.layer('base', frag(TV_COMMON, "    return vec4(tvBase(d), 1.0);"), drum(12), half(tiny), opaque=True)
     # frozen sand: tw = 0.6 + 0.4 tri(fract(0.3 t + hh*7)), period 3.33 s; two phase groups pulsed by tint (cos)
     for g in range(2):
         body = """
@@ -300,7 +303,7 @@ def blackhole(count=94, ft=8):
     Within 46 deg of the hole at full resolution, the faint outskirts (from 45 deg) at half."""
     s = Sky('blackhole')
     tiny = lambda it: (32, 64) if it['name'].startswith('wall') else (32, 32)
-    s.layer('base', frag("", "    return vec4(0.0, 0.0, 0.0, 1.0);"), prism_faces(), tiny, opaque=True)
+    s.layer('base', frag("", "    return vec4(0.0, 0.0, 0.0, 1.0);"), drum(12), half(tiny), opaque=True)
     anim = {'count': count, 'frametime': ft, 'interpolate': True, 'dt': 10 * np.pi / 1000 / count, 'bits': 6}
     part = ("    if (dot(d, BH_DIR) %s) return vec4(0.0);\n"
             "    vec4 c = mainImageBlackhole(d);\n    return addOver(c.rgb, BRIGHT, vec3(0.0));")
