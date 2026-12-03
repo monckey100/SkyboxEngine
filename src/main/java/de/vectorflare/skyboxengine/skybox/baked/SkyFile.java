@@ -16,12 +16,13 @@ import java.util.Map;
  */
 public final class SkyFile {
 
-    public enum Kind { TURN, SPIN, FRAMES }
+    /** PULSE: the layer's tint (grey) = offset + amount * cos(2pi (f + phase)), e.g. stars twinkling in phase groups. */
+    public enum Kind { TURN, SPIN, FRAMES, PULSE }
 
     public record Clock(double period, double amount, double offset, int steps) {
     }
 
-    public record Motion(Kind kind, Clock clock, float[] axis, int count) {
+    public record Motion(Kind kind, Clock clock, float[] axis, int count, double phase) {
     }
 
     public record Item(String model, String frames, float[] left, float[] scale, float[] right, float[] translation,
@@ -99,7 +100,8 @@ public final class SkyFile {
             if (clock.period() <= 0) {
                 throw new IllegalArgumentException("layer " + id + ": clock.period must be > 0");
             }
-            float[] axis = kind == Kind.FRAMES ? null : floats(mm.get("axis"), 3);
+            float[] axis = kind == Kind.FRAMES || kind == Kind.PULSE ? null : floats(mm.get("axis"), 3);
+            double phase = mm.containsKey("phase") ? num(mm.get("phase")) : 0;
             int count = mm.containsKey("count") ? (int) num(mm.get("count")) : 0;
             if (kind == Kind.FRAMES) {
                 if (count <= 0) {
@@ -111,7 +113,7 @@ public final class SkyFile {
                     }
                 }
             }
-            motion = new Motion(kind, clock, axis, count);
+            motion = new Motion(kind, clock, axis, count, phase);
         }
         return new Layer(id, distance, List.copyOf(items), lines, motion);
     }

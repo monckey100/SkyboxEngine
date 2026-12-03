@@ -272,6 +272,12 @@ public final class BakedSky {
             }
             return;
         }
+        if (m.kind() == SkyFile.Kind.PULSE) {
+            double v = c.offset() + c.amount() * Math.cos(2 * Math.PI * (f + m.phase()));
+            int g = (int) Math.round(Math.max(0, Math.min(1, v)) * 63) * 255 / 63;   // 64 levels: fewer packets
+            setTint(l.def.id(), (g << 16) | (g << 8) | g);
+            return;
+        }
         int step = 0;
         double fv = f;
         if (c.steps() > 0) {
