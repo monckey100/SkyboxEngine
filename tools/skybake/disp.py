@@ -1,6 +1,9 @@
 """Vanilla item-display pipeline (26.1.2): world = orient * T*L*S*R * rotY(180) * (model/16 - 0.5).
 UP face uv convention under test: texture (u,v) <-> model point (x=u, z=v) before the element rotation."""
 import numpy as np
+# How far the pack's wall model leans (degrees; the same number is in BakedSky.java). Vanilla lights it as facing up at any
+# lean; Sodium measures the real direction in steps of 1/127, so it must be too small for that to notice.
+TILT = 0.2
 def qmat(q):  # (x,y,z,w)
     x, y, z, w = q
     return np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)],

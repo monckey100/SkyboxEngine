@@ -2,7 +2,7 @@
 import numpy as np
 import sim
 from prism import solve, quat
-from disp import light
+from disp import light, TILT
 
 def drum(N, turn=0.0):
     """N walls; floor and ceiling tiled with rhombi (a regular 2n-gon splits into n(n-1)/2), so every corner stays
@@ -11,7 +11,7 @@ def drum(N, turn=0.0):
     up = np.array([0, 1.0, 0]); fs = []
     for i in range(N):
         c0, c1 = V[i], V[(i + 1) % N]; mid = (c0 + c1) / 2
-        fs.append(('wall%d' % i, c1 + up, c0 + up, c1 - up, -22.5, -mid / np.linalg.norm(mid)))
+        fs.append(('wall%d' % i, c1 + up, c0 + up, c1 - up, -TILT, -mid / np.linalg.norm(mid)))
     n = N // 2; e = [V[i + 1] - V[i] for i in range(n)]; path = list(range(n)); k = 0; area = 0
     while path != list(range(n))[::-1]:
         p = next(i for i in range(n - 1) if path[i] < path[i + 1]); a, b = path[p], path[p + 1]
@@ -26,7 +26,7 @@ def drum(N, turn=0.0):
             try: A, T, U, sv, Vt = solve(P0, Q1, Q2, tl, inward); break
             except AssertionError: pass
         else: raise SystemExit('no transformation for ' + name)
-        assert tl in (0, 22.5), (name, tl)      # the pack's wall model is tilted +22.5
+        assert tl in (0, TILT), (name, tl)      # the pack's wall model is tilted +TILT
         b = light(np.linalg.inv(A).T @ np.array([0, 1.0, 0])); assert b > 0.999, (name, b)
         it = dict(name=name, left=quat(U), scale=[float(v) for v in sv], right=quat(Vt), translation=[float(v) for v in T],
                   brightness=1.0, P0=P0.tolist(), P1=Q1.tolist(), P2=Q2.tolist(), parent='wall' if tilt else 'cap')

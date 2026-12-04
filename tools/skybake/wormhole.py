@@ -7,6 +7,7 @@ texture of wormAround() (wref.py: the shader's mainImage for any direction) minu
 wall changes is in the picture (black strands, bent and mirrored sky, haze). The wall is the shader's with lengths nudged so
 it repeats (wloop.py), 20 pictures a second: a strand lives about a tenth of a second, so nothing in between would be seen.
 The planets are driven by WormholeScript (same numbers: PLANETS, STEPS, FROM, TO)."""
+from disp import TILT
 import numpy as np
 from PIL import Image, ImageFilter
 import sky2, wloop, wref
@@ -123,11 +124,11 @@ def upright(name, x):
     """a square picture across the way ahead (x = 1) or behind (x = -1), lit fully (the tilted wall model)"""
     h = VORTEX; P0, P1, P2 = np.array([x, h, -h * x]), np.array([x, h, h * x]), np.array([x, -h, -h * x])
     inward = np.array([-x, 0, 0.0])
-    for tilt in (22.5, -22.5):
+    for tilt in (TILT, -TILT):
         try: A, T, U, sv, Vt = solve(P0, P1, P2, tilt, inward); break
         except AssertionError: pass
     else: raise SystemExit('no transformation for ' + name)
-    assert tilt == 22.5
+    assert tilt == TILT
     return dict(name=name, left=quat(U), scale=[float(v) for v in sv], right=quat(Vt), translation=[float(v) for v in T],
                 brightness=1.0, P0=P0.tolist(), P1=P1.tolist(), P2=P2.tolist(), parent='wall')
 

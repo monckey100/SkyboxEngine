@@ -3,7 +3,7 @@ import json, sys
 import numpy as np, yaml
 from PIL import Image
 import sky2, views, sim
-from disp import qmat, roty, rotx, light
+from disp import qmat, roty, rotx, light, TILT
 from functools import lru_cache
 @lru_cache(None)
 def raw(tid):
@@ -26,7 +26,7 @@ def panel(az, e, size, dist=.9, sink=False):
     top = el > np.radians(75); h = 2 * np.tan(size / 2) * r; ce, se = np.cos(el) * hv, np.sin(el) * hv
     if top: m = np.array([[se, ce], [ce, -se]]) * h
     else:
-        st, ct = np.sin(np.radians(22.5)), np.cos(np.radians(22.5)); g = .3 * h; m = np.array([[ce * h / st, 0], [-(se * h + g * ct) / st, g]])
+        st, ct = np.sin(np.radians(TILT)), np.cos(np.radians(TILT)); g = .3 * h; m = np.array([[ce * h / st, 0], [-(se * h + g * ct) / st, g]])
     (a, b), (c, g) = m; p, q, u, s = (a + g) / 2, (a - g) / 2, (c + b) / 2, (c - b) / 2
     big, small = np.hypot(p, s), np.hypot(q, u); a1, a2 = np.arctan2(u, q), np.arctan2(s, p)
     return top, roty(az) @ rotx((a2 + a1) / 2) @ np.diag([h, big + small, big - small]) @ rotx((a2 - a1) / 2), np.array([np.sin(az) * np.cos(e), np.sin(e), np.cos(az) * np.cos(e)]) * r
@@ -56,7 +56,7 @@ def simulate(sky, T, vs=None, panels=None, cols=None, lines=None, hide=()):
             m = json.loads((sky2.ASSETS / 'models/item/baked' / (it['model'].split('baked/', 1)[1] + '.json')).read_text())
             solid = all(raw(m['textures'][e['faces']['up']['texture'][1:]])[0][..., 3].min() == 255 for e in m['elements'])
             for e in m['elements']:
-                f, t = np.array(e['from']), np.array(e['to']); R = rotx(np.radians(22.5)) if 'rotation' in e else np.eye(3); o = np.array([8, 8, 8.])
+                f, t = np.array(e['from']), np.array(e['to']); R = rotx(np.radians(TILT)) if 'rotation' in e else np.eye(3); o = np.array([8, 8, 8.])
                 g = lambda x, z: A @ (roty(np.pi) @ ((R @ (np.array([x, f[1], z]) - o) + o) / 16 - .5)) + tr
                 P0, P1, P2 = g(f[0], f[2]), g(t[0], f[2]), g(f[0], t[2]); cen = np.linalg.norm((P1 + P2) / 2)
                 quads.append((solid, cen, P0, P1 - P0, P2 - P0, m['textures'][e['faces']['up']['texture'][1:]], C[it['tints'][e['faces']['up']['tintindex']]] * b))

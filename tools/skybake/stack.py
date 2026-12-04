@@ -3,7 +3,7 @@ import json, hashlib
 import numpy as np
 from PIL import Image
 import sky2
-from disp import qmat, roty, rotx
+from disp import qmat, roty, rotx, TILT
 NAME = None                                     # the sky's asset folder, set by the bake script
 ID = {}                                         # colour name -> row in the sky's colour list
 STEP = 0.0005
@@ -41,7 +41,7 @@ def item(it, name, quads, flat=0):
     """quads: (texture id, colour name, v0, v1 of the face) far to near; every quad after the first is the face drawn
     slightly smaller around the eye, so it lies just in front and covers exactly the same part of the sky"""
     A = qmat(it['left']) @ np.diag(it['scale']) @ qmat(it['right']); eye = np.linalg.solve(A, -np.array(it['translation']))
-    e = (roty(np.pi).T @ eye + .5) * 16; tilt = 22.5 if it['parent'] == 'wall' else 0
+    e = (roty(np.pi).T @ eye + .5) * 16; tilt = TILT if it['parent'] == 'wall' else 0
     o = np.array([8, 8, 8.0]); e = rotx(np.radians(tilt)).T @ (e - o) + o
     els = []; tex = {}; tints = []; order = []
     for i, (t, col, v0, v1, *u) in enumerate(quads):
@@ -51,9 +51,9 @@ def item(it, name, quads, flat=0):
         a = e + (np.array([16 * u0, 8, 16 * v0]) - e) * s; b = e + (np.array([16 * u1, 8, 16 * v1]) - e) * s
         k = 't%d' % len(tex) if t not in tex else tex[t]; tex.setdefault(t, k); k = tex[t]
         if col not in order: order.append(col)
-        el = {"from": [round(float(x), 5) for x in a], "to": [round(float(x), 5) for x in b],
+        el = {"from": [round(float(x), 8) for x in a], "to": [round(float(x), 8) for x in b],
               "faces": {"up": {"uv": UV.get(t, [0, 0, 16, 16]), "texture": '#' + k, "tintindex": order.index(col)}}}
-        if tilt: el["rotation"] = {"angle": 22.5, "axis": "x", "origin": [8, 8, 8]}
+        if tilt: el["rotation"] = {"angle": TILT, "axis": "x", "origin": [8, 8, 8]}
         els.append(el)
     tx = {k: t for t, k in tex.items()}; tx['particle'] = quads[0][0]
     rel = '%s/%s' % (NAME, name)

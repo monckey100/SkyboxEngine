@@ -6,7 +6,7 @@ with the lighting normal still up. Floor: flat face, plain. Output: per face L, 
 three texture corners P0 (tex 0,0), P1 (tex 16,0), P2 (tex 0,16) in eye space for the renderer."""
 import json, sys
 import numpy as np
-from disp import roty, rotx, light
+from disp import roty, rotx, light, TILT
 
 def model_pts(tilt):
     o = np.array([8, 8, 8.0])
@@ -74,7 +74,7 @@ def faces(N=6, h=1.0):
         c0, c1 = V[i], V[(i + 1) % N]
         mid = (c0 + c1) / 2; inward = -mid / np.linalg.norm(mid)
         P0 = c1 + [0, h, 0]; P1 = c0 + [0, h, 0]; P2 = c1 - [0, h, 0]
-        out.append(('wall%d' % i, P0, P1, P2, -22.5, inward))
+        out.append(('wall%d' % i, P0, P1, P2, -TILT, inward))
     C = np.zeros(3)
     for j in range(3):
         a, b = V[2 * j], V[(2 * j + 2) % N]          # rhombus: centre, V[2j], V[2j+1], V[2j+2]

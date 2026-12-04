@@ -6,7 +6,7 @@ import json, subprocess, sys
 from pathlib import Path
 import numpy as np, yaml
 from PIL import Image
-from disp import qmat, roty, rotx, light
+from disp import qmat, roty, rotx, light, TILT
 from prism import model_pts
 import sky2, views
 
@@ -37,7 +37,7 @@ def tex_at(model, T):
 def item_quad(e, D, parent):
     L, S, R, Tr = qmat(e['left']), np.array(e['scale']), qmat(e['right']), np.array(e['translation'])
     A = L @ np.diag(S * D) @ R
-    q0, e1, e2, n = model_pts(22.5 if parent == 'wall' else 0)
+    q0, e1, e2, n = model_pts(TILT if parent == 'wall' else 0)
     P0 = A @ q0 + Tr * D
     return P0, A @ e1, A @ e2, light(np.linalg.inv(A).T @ np.array([0, 1.0, 0]))
 

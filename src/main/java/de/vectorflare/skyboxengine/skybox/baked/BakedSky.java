@@ -36,6 +36,11 @@ import java.util.Map;
  */
 public final class BakedSky {
 
+    /**
+     * How far the pack's wall model leans. Vanilla lights it as facing up at any lean; Sodium measures the real direction in
+     * steps of 1/127, so it must be too small for that to notice.
+     */
+    private static final double WALL_TILT = Math.toRadians(0.2);
     private static final int FULL_BRIGHT = 255;
     /** how far the nearest see-through layer of a 12-sided sky is, straight ahead of a wall */
     private static final double SKY_FRONT = 0.9545;
@@ -568,7 +573,7 @@ public final class BakedSky {
             c = ce * h;
             e = -se * h;
         } else {
-            double st = Math.sin(Math.toRadians(22.5)), ct = Math.cos(Math.toRadians(22.5));
+            double st = Math.sin(WALL_TILT), ct = Math.cos(WALL_TILT);
             e = 0.3 * h;
             a = ce * h / st;
             b = 0;

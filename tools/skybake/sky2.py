@@ -7,7 +7,7 @@ import json, os, shutil, subprocess, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-from disp import roty, rotx, light
+from disp import roty, rotx, light, TILT
 from prism import model_pts, quat
 
 HERE = Path(__file__).resolve().parent
@@ -118,7 +118,7 @@ def crop_item(it, u0, u1, v0, v1):
     E1, E2 = P1 - P0, P2 - P0
     Q0 = P0 + u0 * E1 + v0 * E2; Q1 = Q0 + (u1 - u0) * E1; Q2 = Q0 + (v1 - v0) * E2
     if it['parent'] == 'wall':
-        mid = (P0 + P1) / 2; inward = -np.array([mid[0], 0, mid[2]]); inward /= np.linalg.norm(inward); tilt = 22.5
+        mid = (P0 + P1) / 2; inward = -np.array([mid[0], 0, mid[2]]); inward /= np.linalg.norm(inward); tilt = TILT
     elif 'spin_sign' in it:
         out = flat_panel(Q0, Q1, Q2); out['name'] = it['name']; return out
     else:
@@ -148,7 +148,7 @@ def render(glsl, items, res, t0, dt, frames, out, ss=2, base=(1, 1, 1, 1), sky=0
 
 # ------------------------------------------------------------------------------------------------------------ assets
 PARENTS = {
-    'wall': {"elements": [{"from": [0, 8, 0], "to": [16, 8, 16], "rotation": {"angle": 22.5, "axis": "x", "origin": [8, 8, 8]},
+    'wall': {"elements": [{"from": [0, 8, 0], "to": [16, 8, 16], "rotation": {"angle": TILT, "axis": "x", "origin": [8, 8, 8]},
                            "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#0"}}}]},
     'cap': {"elements": [{"from": [0, 8, 0], "to": [16, 8, 16], "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#0"}}}]},
 }
