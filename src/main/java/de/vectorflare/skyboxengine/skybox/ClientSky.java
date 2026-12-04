@@ -19,7 +19,7 @@ public final class ClientSky {
     /** @return the mod's channel for this sky, or null when this player's client can not draw it */
     public static String channel(Player player, Settings.SkyboxSettings sky) {
         String name = sky.getClientSky();
-        if (name.isEmpty() || SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player) != SkyStyle.BAKED) {
+        if (name.isEmpty() || SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player) == SkyStyle.SHADER) {
             return null;
         }
         String channel = "departed:sky_" + name;

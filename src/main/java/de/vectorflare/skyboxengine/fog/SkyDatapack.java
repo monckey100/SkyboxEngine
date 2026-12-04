@@ -21,6 +21,9 @@ public final class SkyDatapack {
     }
 
     public static void install() {
+        if (SkyboxEngine.getConfigInstance().getFogFreeSkyWorlds().isEmpty()) {
+            return;
+        }
         Path root = Bukkit.getWorlds().get(0).getWorldFolder().toPath().resolve("datapacks").resolve(PACK_DIR);
         boolean wrote = false;
         try {
