@@ -3,6 +3,7 @@ package de.vectorflare.skyboxengine.skybox;
 import de.vectorflare.skyboxengine.SkyboxEngine;
 import de.vectorflare.skyboxengine.config.Settings;
 import de.vectorflare.skyboxengine.skybox.baked.SkyTest;
+import de.vectorflare.skyboxengine.tintcolor.premade.ShowProvider;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.messaging.Messenger;
@@ -19,7 +20,9 @@ public final class ClientSky {
     /** @return the mod's channel for this sky, or null when this player's client can not draw it */
     public static String channel(Player player, Settings.SkyboxSettings sky) {
         String name = sky.getClientSky();
-        if (name.isEmpty() || SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player) == SkyStyle.SHADER) {
+        // "painted" is the shader sky itself, drawn cheaper: also for players whose pack has the sky shaders
+        if (name.isEmpty() || !name.equals("painted")
+                && SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player) == SkyStyle.SHADER) {
             return null;
         }
         String channel = "departed:sky_" + name;
@@ -27,7 +30,13 @@ public final class ClientSky {
     }
 
     static void show(Player player, String channel, Settings.SkyboxSettings sky) {
-        send(player, channel, "{\"on\":true,\"sea\":" + sky.getSeaLevel() + SkyTest.json(player.getUniqueId()) + "}");
+        send(player, channel, "{\"on\":true,\"sea\":" + sky.getSeaLevel() + ",\"sky\":" + number(sky)
+                + ",\"show\":" + ShowProvider.get(player.getUniqueId()) + SkyTest.json(player.getUniqueId()) + "}");
+    }
+
+    /** N of {@code skyboxengine:model_shader_N}: the mod numbers its skies the same way */
+    private static String number(Settings.SkyboxSettings sky) {
+        return sky.getSkyboxId().substring(sky.getSkyboxId().lastIndexOf('_') + 1);
     }
 
     static void hide(Player player, String channel) {

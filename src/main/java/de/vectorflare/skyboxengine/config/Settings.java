@@ -85,7 +85,7 @@ public final class Settings {
         private String baked = "";
 
         // Name of this sky in the Departed client mod, which then draws it as the real sky (nothing is spawned). Used
-        // for every player without SHADER style whose mod listens on departed:sky_<clientSky>. Empty = the mod does not know this sky.
+        // for every player without SHADER style whose mod listens on departed:sky_<clientSky>. "painted" = the shader sky by its model_shader number. Empty = the mod does not know this sky.
         private String clientSky = "";
 
         // clientSky only: y of the top water block of the sea the mod lays its waves on.

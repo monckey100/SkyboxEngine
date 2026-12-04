@@ -7,6 +7,7 @@ import de.vectorflare.skyboxengine.skybox.baked.BakedSky;
 import de.vectorflare.skyboxengine.skybox.baked.SkyFile;
 import de.vectorflare.skyboxengine.skybox.baked.SkyFiles;
 import de.vectorflare.skyboxengine.tintcolor.TintProvider;
+import de.vectorflare.skyboxengine.tintcolor.premade.ShowProvider;
 import de.vectorflare.skyboxengine.util.ConversionUtils;
 import de.vectorflare.skyboxengine.util.ItemDisplays;
 import lombok.Getter;
@@ -29,6 +30,8 @@ public class PlayerSkybox {
     // Drawn by the player's client mod: its channel for this sky, else null
     @Getter
     private final String clientChannel;
+    // the show value the client mod was last told
+    private int sentShow;
 
     @Setter
     private TintProvider tintProvider;
@@ -78,7 +81,7 @@ public class PlayerSkybox {
             return;
         }
         if (clientChannel != null) {
-            ClientSky.show(player, clientChannel, settings);
+            showOnClient();
             return;
         }
         Location spawn = player.getLocation();
@@ -124,12 +127,20 @@ public class PlayerSkybox {
     /** the player's test clock was set or cleared; only the client mod has to be told */
     public void testClockChanged() {
         if (clientChannel != null) {
-            ClientSky.show(player, clientChannel, settings);
+            showOnClient();
         }
+    }
+
+    private void showOnClient() {
+        sentShow = ShowProvider.get(player.getUniqueId());
+        ClientSky.show(player, clientChannel, settings);
     }
 
     public void tickSkybox() {
         if (clientChannel != null) {
+            if (settings.getTintProvider().equals("show") && sentShow != ShowProvider.get(player.getUniqueId())) {
+                showOnClient();
+            }
             return;
         }
         if (isBaked()) {
