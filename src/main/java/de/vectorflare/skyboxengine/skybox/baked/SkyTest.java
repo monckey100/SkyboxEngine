@@ -21,6 +21,12 @@ public final class SkyTest {
         CLOCKS.remove(player);
     }
 
+    /** @return the clock as the client mod reads it (more fields of a json object), or "" */
+    public static String json(UUID player) {
+        Clock c = CLOCKS.get(player);
+        return c == null ? "" : ",\"clock\":" + clock(player) + ",\"speed\":" + c.speed;
+    }
+
     /** @return the sky time 0..23999, or null when the player has no test clock */
     static Long clock(UUID player) {
         Clock c = CLOCKS.get(player);

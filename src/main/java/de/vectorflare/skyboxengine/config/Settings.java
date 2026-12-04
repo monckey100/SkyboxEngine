@@ -84,6 +84,13 @@ public final class Settings {
         // Empty = this sky has no baked version.
         private String baked = "";
 
+        // Name of this sky in the Departed client mod, which then draws it as the real sky (nothing is spawned). Used
+        // for BAKED-style players whose mod listens on departed:sky_<clientSky>. Empty = the mod does not know this sky.
+        private String clientSky = "";
+
+        // clientSky only: y of the top water block of the sea the mod lays its waves on.
+        private int seaLevel = 0;
+
 
         public SkyboxSettings() {
 

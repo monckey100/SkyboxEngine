@@ -4,11 +4,13 @@ import de.vectorflare.skyboxengine.SkyboxEngine;
 import de.vectorflare.skyboxengine.config.ConfigManager;
 import de.vectorflare.skyboxengine.config.Settings;
 import de.vectorflare.skyboxengine.skybox.ActiveSkybox;
+import de.vectorflare.skyboxengine.skybox.ClientSky;
 import de.vectorflare.skyboxengine.skybox.PlayerSkybox;
 import de.vectorflare.skyboxengine.skybox.SkyboxReason;
 import de.vectorflare.skyboxengine.skybox.SkyStyle;
 import org.bukkit.entity.Player;
 
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.PriorityQueue;
@@ -162,7 +164,8 @@ public class PlayerSkyboxData {
             return;
         }
         ActiveSkybox skybox = playerSkyboxes.peek();
-        Settings.SkyboxSettings effective = skybox == null ? null : effectiveSettings(skybox.skybox);
+        String clientChannel = skybox == null ? null : ClientSky.channel(player, skybox.skybox);
+        Settings.SkyboxSettings effective = skybox == null ? null : clientChannel != null ? skybox.skybox : effectiveSettings(skybox.skybox);
 
         if (skybox == null) {
             // Remove Rendered Skybox if none is active now
@@ -173,7 +176,8 @@ public class PlayerSkyboxData {
             return;
         }
         // nothing to do rendered Skybox and new Skybox and new skybox have the same settings
-        if (!force && renderedPlayerSkybox != null && effective == renderedPlayerSkybox.getSettings()) {
+        if (!force && renderedPlayerSkybox != null && effective == renderedPlayerSkybox.getSettings()
+                && Objects.equals(clientChannel, renderedPlayerSkybox.getClientChannel())) {
             return;
         }
         // Clear Old Skybox if it exists
@@ -185,7 +189,7 @@ public class PlayerSkyboxData {
             return;
         }
         // render the new skybox
-        renderedPlayerSkybox = new PlayerSkybox(player,effective);
+        renderedPlayerSkybox = new PlayerSkybox(player, effective, clientChannel);
         renderedPlayerSkybox.createSkybox();
     }
 

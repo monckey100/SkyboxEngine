@@ -5,6 +5,7 @@ import de.vectorflare.skyboxengine.config.ConfigManager;
 import de.vectorflare.skyboxengine.config.Settings;
 import de.vectorflare.skyboxengine.manager.PlayerSkyboxData;
 import de.vectorflare.skyboxengine.skybox.ActiveSkybox;
+import de.vectorflare.skyboxengine.skybox.PlayerSkybox;
 import de.vectorflare.skyboxengine.skybox.SkyStyle;
 import de.vectorflare.skyboxengine.skybox.SkyboxReason;
 import de.vectorflare.skyboxengine.skybox.baked.SkyTest;
@@ -120,12 +121,14 @@ public class SkyboxCommands {
                             Player player = player(sender);
                             int tick = args.getUnchecked("tick");
                             SkyTest.set(player.getUniqueId(), tick, 0);
+                            testClockChanged(player);
                             TextOutputUtil.sendMiniMessage(player, true, "Sky time held at <accent>" + tick);
                         }))
                 .withSubcommand(new CommandAPICommand("cycle")
                         .executes((sender, args) -> {
                             Player player = player(sender);
                             SkyTest.set(player.getUniqueId(), 0, 20);
+                            testClockChanged(player);
                             TextOutputUtil.sendMiniMessage(player, true, "A whole sky day now takes a minute");
                         }))
                 .withSubcommand(new CommandAPICommand("off")
@@ -133,6 +136,7 @@ public class SkyboxCommands {
                             Player player = player(sender);
                             endTest(player);
                             SkyTest.clear(player.getUniqueId());
+                            testClockChanged(player);
                             ShowProvider.clear(player.getUniqueId());
                             TextOutputUtil.sendMiniMessage(player, true, "Back to the normal sky");
                         }));
@@ -144,6 +148,13 @@ public class SkyboxCommands {
             return player;
         }
         throw CommandAPI.failWithString("Only a player can look at a sky");
+    }
+
+    private static void testClockChanged(Player player) {
+        PlayerSkybox drawn = SkyboxEngine.getPlayerSkyboxManager().getSkyboxData(player).renderedPlayerSkybox;
+        if (drawn != null) {
+            drawn.testClockChanged();
+        }
     }
 
     private static void endTest(Player player) {

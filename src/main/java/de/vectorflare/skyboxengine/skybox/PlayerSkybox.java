@@ -26,6 +26,9 @@ public class PlayerSkybox {
     private WrapperEntity skyboxEntity;
     // Baked sky (bakedSky: key): drawn by the layer engine from a sky file
     private BakedSky bakedSky;
+    // Drawn by the player's client mod: its channel for this sky, else null
+    @Getter
+    private final String clientChannel;
 
     @Setter
     private TintProvider tintProvider;
@@ -61,7 +64,8 @@ public class PlayerSkybox {
     }
 
 
-    public PlayerSkybox(Player player, Settings.SkyboxSettings settings) {
+    public PlayerSkybox(Player player, Settings.SkyboxSettings settings, String clientChannel) {
+        this.clientChannel = clientChannel;
         this.player = player;
         this.settings = settings;
 
@@ -71,6 +75,10 @@ public class PlayerSkybox {
 
     public void createSkybox() {
         if (SkyboxEngine.getData().disabledSkyboxes.contains(player.getUniqueId())) {
+            return;
+        }
+        if (clientChannel != null) {
+            ClientSky.show(player, clientChannel, settings);
             return;
         }
         Location spawn = player.getLocation();
@@ -113,7 +121,17 @@ public class PlayerSkybox {
         bakedSky.create();
     }
 
+    /** the player's test clock was set or cleared; only the client mod has to be told */
+    public void testClockChanged() {
+        if (clientChannel != null) {
+            ClientSky.show(player, clientChannel, settings);
+        }
+    }
+
     public void tickSkybox() {
+        if (clientChannel != null) {
+            return;
+        }
         if (isBaked()) {
             if (bakedSky != null) {
                 bakedSky.tick();
@@ -146,6 +164,10 @@ public class PlayerSkybox {
         removeSkybox(0);
     }
     public void removeSkybox(int delay) {
+        if (clientChannel != null) {
+            ClientSky.hide(player, clientChannel);
+            return;
+        }
         if (isBaked()) {
             BakedSky sky = bakedSky;
             bakedSky = null;
