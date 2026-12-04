@@ -138,7 +138,7 @@ public final class BakedSky {
         d = baseSize() * file.size;
         long t = clock();
         fillFrame(t);
-        jump = true;
+        jump = frame.jumped = true;
         updateWindows(t);
         updatePalette(t);
         // Meta first, no viewers yet: the first packets already carry the right picture.
@@ -216,6 +216,7 @@ public final class BakedSky {
             long delta = Math.floorMod(t - lastT + 12000L, 24000L) - 12000L;
             jump = resize || Math.abs(delta) > 2L * updateTicks;
             fillFrame(t);
+            frame.jumped = jump;
             updateWindows(t);
             updatePalette(t);
             for (LayerState l : layers) {
@@ -539,10 +540,17 @@ public final class BakedSky {
      */
     void setPanel(String layerId, double azimuth, double elevation, double size, boolean sinks) {
         LayerState l = byId.get(layerId);
+        if (l != null) {
+            setPanel(layerId, azimuth, elevation, size, sinks, l.def.distance(), 0, 0);
+        }
+    }
+
+    void setPanel(String layerId, double azimuth, double elevation, double size, boolean sinks, double r0, int picture, int glide) {
+        LayerState l = byId.get(layerId);
         if (l == null || !l.visible) {
             return;
         }
-        double lean = elevation, r0 = l.def.distance(), stretch = 1;
+        double lean = elevation, stretch = 1;
         if (sinks && elevation < 0.6) {
             double w = Math.max(0, (elevation - 0.2) / 0.4);
             w = w * w * (3 - 2 * w);
@@ -571,7 +579,7 @@ public final class BakedSky {
         Quaternionf left = new Quaternionf().rotateY((float) azimuth).rotateX((float) ((a2 + a1) / 2));
         Quaternionf right = new Quaternionf().rotateX((float) ((a2 - a1) / 2));
         float k = (float) d;
-        double[] now = {azimuth, elevation, size, k};
+        double[] now = {azimuth, elevation, size, r0, k};
         for (int i = 0; i < l.items.size(); i++) {
             ItemState it = l.items.get(i);
             boolean off = top != (i == 1);
@@ -591,8 +599,15 @@ public final class BakedSky {
             if (spawned) {
                 meta.setNotifyAboutChanges(false);
             }
+            if (it.def.frames() != null) {
+                String model = String.format(it.def.frames(), picture);
+                if (!model.equals(it.model)) {
+                    it.model = model;
+                    setItemStack(meta, it);     // with the move: on its own it would restart the glide halfway
+                }
+            }
             meta.setInterpolationDelay(0);
-            meta.setTransformationInterpolationDuration(0);
+            meta.setTransformationInterpolationDuration(glide);
             meta.setLeftRotation(new Quaternion4f(left.x, left.y, left.z, left.w));
             meta.setScale(new Vector3f((float) (h * k), (float) ((big + small) * k), (float) ((big - small) * k)));
             meta.setRightRotation(new Quaternion4f(right.x, right.y, right.z, right.w));

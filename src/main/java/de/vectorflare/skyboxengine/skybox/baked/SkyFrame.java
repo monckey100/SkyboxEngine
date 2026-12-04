@@ -18,6 +18,8 @@ public final class SkyFrame {
     public long dayTime;
     /** the "show" tint value 0..255 */
     public int show;
+    /** the clock or the sky's size jumped: nothing may glide from where it was */
+    public boolean jumped;
     public Map<String, Object> params = Map.of();
 
     private final BakedSky sky;
@@ -46,6 +48,11 @@ public final class SkyFrame {
      */
     public void panel(String layerId, double azimuth, double elevation, double size, boolean sinks) {
         sky.setPanel(layerId, azimuth, elevation, size, sinks);
+    }
+
+    /** The same at a distance of its own, showing one of its pictures, gliding there for some ticks (0 = at once). */
+    public void panel(String layerId, double azimuth, double elevation, double size, double distance, int picture, int glide) {
+        sky.setPanel(layerId, azimuth, elevation, size, false, distance, picture, glide);
     }
 
     public void visible(String layerId, boolean visible) {
