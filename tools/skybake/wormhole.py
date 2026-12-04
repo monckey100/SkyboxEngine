@@ -15,8 +15,7 @@ from sky2 import Sky, frag, asset
 from drum import drum
 from prism import solve, quat
 
-CORE = sky2.ASSETS              # the wormhole has its own pack; core only has empty stand-ins for its items
-sky2.ASSETS = sky2.REL / 'DepartedPacks/wormhole/assets/skyboxengine'
+CORE = sky2.own_pack('wormhole')
 STEPS = 30
 SUN = np.array([.727393, .581914, .363696])
 #          what      shader type, distance, radius, angle around the tunnel (shader x, y)
@@ -196,9 +195,6 @@ def main():
     s.write()
     total = sum(p.stat().st_size for p in (sky2.ASSETS / 'textures/item/baked/wormhole').rglob('*.png'))
     print('wormhole: %.2f MB' % (total / 1e6))
-    for f in (sky2.ASSETS / 'items/baked/wormhole').rglob('*.json'):
-        g = CORE / f.relative_to(sky2.ASSETS); g.parent.mkdir(parents=True, exist_ok=True)
-        g.write_text('{"model":{"type":"minecraft:empty"}}')
-    sky2.write_parents()
+    sky2.stand_ins(CORE, 'wormhole')
 
 if __name__ == '__main__': main()

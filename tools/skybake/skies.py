@@ -296,6 +296,7 @@ def blackhole(count=94, ft=8):
     """A looping video on the prism faces (cropped to where the hole shows). The shader repeats every 10 pi of
     iTime = GameTime * 1000 (754 ticks); 94 frames every 8 ticks, blended by the client = a 752-tick loop, 6-bit.
     Within 46 deg of the hole at full resolution, the faint outskirts (from 45 deg) at half."""
+    core = sky2.own_pack('blackhole')
     s = Sky('blackhole')
     tiny = lambda it: (32, 64) if it['name'].startswith('wall') else (32, 32)
     s.layer('base', frag("", "    return vec4(0.0, 0.0, 0.0, 1.0);"), drum(12), half(tiny), opaque=True)
@@ -307,6 +308,8 @@ def blackhole(count=94, ft=8):
     s.layer('outskirts', frag("#moj_import <skyboxes/blackhole.glsl>\n", part % "> cos(radians(45.0))"),
             prism_faces(), half_res, distance=0.975, sky=7, anim=anim, tiles=2)
     s.write()
+    sky2.stand_ins(core, 'blackhole')
+    sky2.ASSETS = core
 
 if __name__ == '__main__':
     for n in sys.argv[1:]:

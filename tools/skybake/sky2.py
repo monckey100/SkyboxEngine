@@ -159,6 +159,19 @@ def write_parents():
         mt = json.loads(json.dumps(m)); mt['elements'][0]['faces']['up']['tintindex'] = 0
         (d / ('_%s_t.json' % k)).write_text(json.dumps(mt))
 
+def own_pack(name):
+    """Skies with their own pack (sent only where they are used) are written to DepartedPacks/<name>; returns core's folder."""
+    global ASSETS
+    core, ASSETS = ASSETS, REL / ('DepartedPacks/%s/assets/skyboxengine' % name)
+    return core
+
+def stand_ins(core, name):
+    """Core has empty stand-ins for such a sky's items, so nothing shows while its pack loads."""
+    for f in (ASSETS / 'items/baked' / name).rglob('*.json'):
+        g = core / f.relative_to(ASSETS); g.parent.mkdir(parents=True, exist_ok=True)
+        g.write_text('{"model":{"type":"minecraft:empty"}}')
+    write_parents()
+
 def lift(im):
     """the game drops pixels under 10 percent: faint light over a dark sky keeps its strength at 10 percent with a darker colour"""
     if im.mode != 'RGBA': return im
