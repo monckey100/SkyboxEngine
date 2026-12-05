@@ -122,12 +122,18 @@ public class PlayerSkyboxData {
 
     private static final Set<String> warnedMissingBaked = ConcurrentHashMap.newKeySet();
 
-    /** The sky actually drawn: the baked version for BAKED-style players that have one, else the sky itself. */
+    /**
+     * The sky actually drawn: the baked version for BAKED-style players that have one, else the sky itself.
+     * Null = nothing: the sky is marked {@code baked: none}, BAKED-style players keep the game's own sky there.
+     */
     private Settings.SkyboxSettings effectiveSettings(Settings.SkyboxSettings sky) {
         SkyStyle style = SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player);
         String baked = sky.getBaked();
         if (style != SkyStyle.BAKED || baked == null || baked.isEmpty()) {
             return sky;
+        }
+        if (baked.equalsIgnoreCase(Settings.SkyboxSettings.NO_BAKED_SKY)) {
+            return null;
         }
         Settings.SkyboxSettings bakedSky = ConfigManager.getSkyboxSettings(baked);
         if (bakedSky == null) {
@@ -167,8 +173,8 @@ public class PlayerSkyboxData {
         String clientChannel = skybox == null ? null : ClientSky.channel(player, skybox.skybox);
         Settings.SkyboxSettings effective = skybox == null ? null : clientChannel != null ? skybox.skybox : effectiveSettings(skybox.skybox);
 
-        if (skybox == null) {
-            // Remove Rendered Skybox if none is active now
+        if (skybox == null || effective == null) {
+            // Remove Rendered Skybox if none is active now, or this player gets none for the active one
             if ( renderedPlayerSkybox != null) {
                 renderedPlayerSkybox.removeSkybox(0);
                 renderedPlayerSkybox = null;

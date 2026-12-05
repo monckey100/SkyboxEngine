@@ -81,7 +81,8 @@ public final class Settings {
         private String bakedSky = "";
 
         // Registry name of the baked version of this sky, used for players whose sky style is BAKED.
-        // Empty = this sky has no baked version.
+        // Empty = this sky has no baked version (they get the sky itself). "none" = they get no sky here: the game's own.
+        public static final String NO_BAKED_SKY = "none";
         private String baked = "";
 
         // Name of this sky in the Departed client mod, which then draws it as the real sky (nothing is spawned). Used
