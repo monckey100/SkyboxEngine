@@ -92,6 +92,10 @@ public final class Settings {
         // clientSky only: y of the top water block of the sea the mod lays its waves on.
         private int seaLevel = 0;
 
+        // true: a player whose sky style is NONE (the client runs a shader pack) gets no sky here and sees the shader
+        // pack's own. false: such a player is treated as BAKED style.
+        private boolean hideWithShaderPack = false;
+
 
         public SkyboxSettings() {
 
