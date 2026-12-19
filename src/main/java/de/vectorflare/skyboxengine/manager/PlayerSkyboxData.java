@@ -132,7 +132,7 @@ public class PlayerSkyboxData {
         if (style == SkyStyle.NONE && sky.isHideWithShaderPack()) {
             return null;
         }
-        if ((style != SkyStyle.BAKED && style != SkyStyle.NONE) || baked == null || baked.isEmpty()) {
+        if (style != SkyStyle.BAKED || baked == null || baked.isEmpty()) {
             return sky;
         }
         if (baked.equalsIgnoreCase(Settings.SkyboxSettings.NO_BAKED_SKY)) {

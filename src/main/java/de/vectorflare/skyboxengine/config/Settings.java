@@ -93,7 +93,7 @@ public final class Settings {
         private int seaLevel = 0;
 
         // true: a player whose sky style is NONE (the client runs a shader pack) gets no sky here and sees the shader
-        // pack's own. false: such a player is treated as BAKED style.
+        // pack's own. false: such a player gets the shader sky (the shader pack draws it).
         private boolean hideWithShaderPack = false;
 
 

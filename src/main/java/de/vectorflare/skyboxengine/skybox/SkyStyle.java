@@ -5,8 +5,9 @@ public enum SkyStyle {
     SHADER,
     BAKED,
     /**
-     * The client runs a shader pack: skies marked hideWithShaderPack are not drawn (the pack's own sky shows), every
-     * other sky as for BAKED.
+     * The client runs a shader pack (the Departed Photon edit draws our shader skies itself, from the sky's own
+     * display): skies marked hideWithShaderPack are not drawn (the pack's own sky shows), every other sky is the
+     * shader sky, never the baked one (a shader pack draws its see-through layers as white specks).
      */
     NONE
 }
