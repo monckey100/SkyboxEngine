@@ -71,6 +71,8 @@ public final class BakedSky {
         final List<ItemState> items = new ArrayList<>();
         final List<LineState> lines = new ArrayList<>();
         boolean visible = true;
+        /** never shown to this player (SkyStyle.SOLID: a see-through layer) */
+        boolean locked;
         // motion bookkeeping for the jump rule
         boolean started;
         double lastF;
@@ -108,6 +110,7 @@ public final class BakedSky {
         this.own = file.palette != null ? file.palette.colors().length
                 : file.scriptParams.get("colors") instanceof Number n ? n.intValue() : 0;
         this.colors = own == 0 ? null : new int[own + file.blends.size()];
+        boolean solidOnly = SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player) == de.vectorflare.skyboxengine.skybox.SkyStyle.SOLID;
         for (SkyFile.Layer l : file.layers) {
             LayerState ls = new LayerState(l);
             for (SkyFile.Item it : l.items()) {
@@ -115,6 +118,14 @@ public final class BakedSky {
             }
             for (int i = 0; i < l.lines(); i++) {
                 ls.lines.add(new LineState());
+            }
+            // SOLID style: only the first layer (the solid colour grid) is drawn
+            if (solidOnly && !layers.isEmpty()) {
+                ls.locked = true;
+                ls.visible = false;
+                for (ItemState it : ls.items) {
+                    it.shown = false;
+                }
             }
             layers.add(ls);
             byId.put(l.id(), ls);
@@ -516,7 +527,7 @@ public final class BakedSky {
 
     void setVisible(String layerId, boolean visible) {
         LayerState l = byId.get(layerId);
-        if (l == null || l.visible == visible) {
+        if (l == null || l.locked || l.visible == visible) {
             return;
         }
         l.visible = visible;

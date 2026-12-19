@@ -67,7 +67,7 @@ public class SkyboxCommands {
     public static CommandAPICommand getSkyStyleCommand() {
         return new CommandAPICommand("skystyle")
                 .withArguments(new EntitySelectorArgument.OnePlayer("target"))
-                .withArguments(new StringArgument("style").replaceSuggestions(ArgumentSuggestions.strings("shader", "baked")))
+                .withArguments(new StringArgument("style").replaceSuggestions(ArgumentSuggestions.strings("shader", "baked", "solid")))
                 .executes((sender, args) -> {
                     Player player = args.getUnchecked("target");
                     if (player == null) {
@@ -78,7 +78,7 @@ public class SkyboxCommands {
                     try {
                         style = SkyStyle.valueOf(raw.toUpperCase(java.util.Locale.ROOT));
                     } catch (IllegalArgumentException e) {
-                        TextOutputUtil.sendMiniMessage(sender, true, "<red>Style must be shader or baked");
+                        TextOutputUtil.sendMiniMessage(sender, true, "<red>Style must be shader, baked or solid");
                         return;
                     }
                     PlayerSkyboxData data = SkyboxEngine.getPlayerSkyboxManager().getSkyboxData(player);
