@@ -129,7 +129,10 @@ public class PlayerSkyboxData {
     private Settings.SkyboxSettings effectiveSettings(Settings.SkyboxSettings sky) {
         SkyStyle style = SkyboxEngine.getPlayerSkyboxManager().getSkyStyle(player);
         String baked = sky.getBaked();
-        if ((style != SkyStyle.BAKED && style != SkyStyle.SOLID) || baked == null || baked.isEmpty()) {
+        if (style == SkyStyle.NONE) {
+            return null;
+        }
+        if (style != SkyStyle.BAKED || baked == null || baked.isEmpty()) {
             return sky;
         }
         if (baked.equalsIgnoreCase(Settings.SkyboxSettings.NO_BAKED_SKY)) {
